@@ -21,19 +21,17 @@ Presentation Brothers College can optionally give their school email to join the
 already has the same letters you still get them, shown with a small blue numbered bubble on your circle (the second JAK
 carries a 2), so nobody is ever refused.
 
-Before a player's very first real play comes a **practice**, once: after paying, Start opens a big box ("This
-is a practice: three free plays to learn the game, they don't count"), the three plays run on a game card
-edged in gold and marked Practice, and a second box ("Practice done", the practice score, "Now for real")
-leads into the real play. It can't be skipped (Back leaves, and it is there again next time), it never comes
-back once done, and a player who already has a score never sees it. Practice plays are made up on the
-device, not the day's real ones, and nothing about them is sent to the server or uses a game.
+There is no separate practice any more (people took it for the real game). Instead the bar on Home is a **free
+try**: it moves at the game's own speed, and a tap stops it and says what that light would have scored ("That try
+scored 866, 10 ms late. Free tries don't count."). Nothing about a try is sent to the server or uses a game. The
+real game only ever starts from the green button, after paying, on its own screen marked Play 1 of 3.
 
 The look is white and plain, after Duolingo (white pages and cards with a light grey edge, white buttons with
 a lip, large titles, tabs underlined in green, initials tiles in one of eight muted pastel colours that the player can change on the You tab, a progress ring) in one palette taken from the PresLink mark (two chain links: the Ghana flag's red, yellow and green with its star, and purple, white and black), each colour with one job: purple for PresLink, the charity and the school; green for things you do and for success; the logo's yellow for the game (first place, prize cards); grey for everything secondary; red only for errors. The one gradient is the game's bar, a warm sweep from pale yellow to orange. The logo and the running
 total raised sit at the top of every screen; there is a tab bar (Play, Leaderboard, About, You), a Prizes page
 with a white card per prize (its photo, or a trophy on pale yellow until there is one), and very
-little text. Home is one centred column: the headline and its one rule, the game's bar, Play, the two bundles,
-How to play, the top three scores (with a link to the full leaderboard; three open places and "Be the first"
+little text. Home is one centred column: the headline and its one rule, the free try (the game's bar), Play, the two bundles as
+text links, the top three scores (with a link to the full leaderboard; three open places and "Be the first"
 while the board is empty), then the charity in one purple line and the permission line. The leaderboard has pill tabs, your
 place on that board at a glance ("You're 4th with 254"), a podium for the top three (a crown over first, on a
 yellow step; grey steps for second and third) and everyone else in plain rows, with your row tinted green. The
@@ -219,7 +217,7 @@ the request came from.
 
 1. Open the site on your device. Tap **Play · €2**. Stripe's test page opens.
 2. Pay with card number `4242 4242 4242 4242`, any future expiry, any CVC, any postcode.
-3. You land back in the coin cabinet: the coin goes into the slot and a token drops into the tray for each play. Tap Start. A new player first gets the practice (three free lights, then **Play for real**). Then three lights, the result, and the If you win sheet asking for an email (a school email joins the Students or Teachers board on its own). Check the leaderboard after.
+3. You land back in the coin cabinet: the coin goes into the slot and a token drops into the tray for each play. Tap Start. Then three lights, the result, and the If you win sheet asking for an email (a school email joins the Students or Teachers board on its own). Check the leaderboard after.
 4. In Supabase → **Table Editor** you will see the player, the payment and the play.
 5. In Stripe → **Developers → Webhooks** the endpoint should show a successful delivery.
 
@@ -262,7 +260,7 @@ charity**:
 - The committee page, the poster tools and the poster files say `noindex`, so the game's page is the one
   people find. Deploy previews are kept out of Google by Netlify itself.
 - Icons at 48, 96, 192 and 512 px give Google and phones a sharp logo; the photos have descriptive alt text.
-- The welcome shows on every open and reload (a pen draws the two links in their colours, they close with a clink, the star lands and the name rises; about two seconds, a tap skips it), not on the way back from Stripe and never for a crawler.
+- The welcome shows once each visit, not on every reload (a pen draws the two links in their colours, they close with a clink, the star lands and the name rises; about two seconds, a tap skips it), not on the way back from Stripe and never for a crawler.
 - The icons are all square, as Google and browsers require: the mark on a white tile. `favicon.ico` (16, 32 and 48 px) and `apple-touch-icon.png` (180 px) sit at the root, where browsers and iPhones look without being told; every page links them with the SVG tile icon (`assets/icon.svg`), and the manifest carries the 192, 512 and maskable 512.
 - A missing address shows `404.html`: the mark, one line and a button back to the game.
   Search engines and link previews never get it: they see the page at once.

@@ -8,11 +8,12 @@ let failed = 0, passed = 0;
 const check = (ok, what, detail = '') => { if (ok) passed++; else { failed++; console.log('FAIL ' + what + (detail ? ' | ' + detail : '')); } };
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
 
+const localStorage_has = (keys, k) => keys.some((x) => x.startsWith(k));
 (async () => {
   const { server, url } = await serve();
   const browser = await chromium.launch();
 
-  // 1. A first visit on a phone: Home, paying (demo), initials, the practice, a game, the result.
+  // 1. A first visit on a phone: the free try on Home, paying (demo), initials, a game, the result.
   {
     const page = await newPage(browser, { mobile: true });
     await page.goto(url, { waitUntil: 'networkidle' });
@@ -20,6 +21,19 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g,
     await page.reload({ waitUntil: 'networkidle' });
     check(await text(page, '#home-play') === 'Play for €2', 'Home: the button says what a game costs', await text(page, '#home-play'));
     check(/Be the first/.test(await text(page, '#home-board') || ''), 'Home: an empty board invites the first score');
+    // The free try: the bar on Home moves, a tap stops it and says what it scored, and nothing is used up or sent.
+    check(/try it for free/.test(await text(page, '#try-note')), 'Home: the bar invites a free try', await text(page, '#try-note'));
+    const x0 = await page.$eval('#try-marker', (m) => m.style.transform); await page.waitForTimeout(250);
+    check(x0 !== await page.$eval('#try-marker', (m) => m.style.transform), 'Home: the free try light is moving');
+    await page.evaluate(() => { const m = window.PRESLINK_MOCK; window.__apiCalls = []; const a = m.api; m.api = (x, p) => { window.__apiCalls.push(x); return a(x, p); }; });
+    await page.tap('#try');
+    const note = await text(page, '#try-note');
+    check(/^That try scored \d{2,3}, (perfect|\d+ ms (late|early))\. Free tries don't count\.$/.test(note), 'Home: a try says its score and that it does not count', note);
+    check(!localStorage_has(await page.evaluate(() => Object.keys(localStorage)), 'preslink.player'), 'Home: a free try makes no player');
+    await page.waitForTimeout(300);
+    check(!(await page.evaluate(() => window.__apiCalls)).some((x) => x === 'start' || x === 'submit' || x === 'register'), 'Home: a free try starts, sends and registers nothing', String(await page.evaluate(() => window.__apiCalls)));
+    await page.tap('#try');
+    check(/try it for free/.test(await text(page, '#try-note')), 'Home: a second tap starts another try');
     await page.tap('#home-play');
     await page.waitForSelector('#sheet-name:not([hidden])');
     for (const k of ['F', 'B']) await page.evaluate((x) => document.querySelector(`#sheet-name .key[data-key="${x}"]`).click(), k);
@@ -27,12 +41,9 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g,
     await page.waitForSelector('#cab-play:not([hidden])', { timeout: 10000 });
     check(/1 game added/.test(await text(page, '[data-screen="cabinet"]') || ''), 'after paying: one game added');
     await page.evaluate(() => document.querySelector('#cab-play').click());
-    await page.waitForSelector('#practice-intro:not([hidden])');
-    await page.evaluate(() => document.querySelector('#practice-go').click());
-    for (let i = 0; i < 3; i++) { await page.waitForSelector('#game.sweeping', { timeout: 8000 }); await page.waitForTimeout(400 + i * 90); await page.tap('#game'); }
-    await page.waitForSelector('#practice-end:not([hidden])', { timeout: 8000 });
-    await page.evaluate(() => document.querySelector('#practice-real').click());
+    // No practice and no rules sheet in between: Start goes straight into the real game.
     await page.waitForSelector('#game.sweeping', { timeout: 8000 });
+    check(await page.$$eval('.sheet:not([hidden])', (s) => s.length) === 0, 'Start opens the game itself, with nothing in front of it');
     check(await text(page, '#game-msg') === 'Play 1 of 3', 'the game says which play it is', await text(page, '#game-msg'));
     for (let i = 0; i < 3; i++) { await page.waitForSelector('#game.sweeping', { timeout: 8000 }); await page.waitForTimeout(420 + i * 90); await page.tap('#game'); }
     await page.waitForSelector('#result:not([hidden])', { timeout: 10000 });

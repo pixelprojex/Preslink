@@ -1,5 +1,6 @@
 /* PresLink Arcade: whether the welcome plays. Loaded in the head, before anything draws. */
-// The welcome animation plays on every open and every reload. The two exceptions: the way back from the
+// The welcome animation plays once each visit: the first time the site opens in a tab, not on every reload
+// (app.js notes it in sessionStorage). The other two exceptions: the way back from the
 // payment page (the coin cabinet is the welcome there), and search engines and link previews, which see the
 // page itself at once. Decided here, before anything draws, so there is nothing to hide after the fact.
 (function () {

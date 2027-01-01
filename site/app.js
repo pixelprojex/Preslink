@@ -6,7 +6,6 @@
   const DEMO = !CONFIG.SUPABASE_URL;
   const STORAGE_KEY = 'preslink.player';
   const CONTACT_ASKED_KEY = 'preslink.contactAsked';
-  const HOW_SEEN_KEY = 'preslink.howSeen';
   const PENDING_KEY = 'preslink.pendingScore';
   const PROGRESS_KEY = 'preslink.progress'; // the lights already played of a play left half-way
   const SWEEP_GUARD_MS = 60; // the server accepts taps from 60 ms into a sweep
@@ -316,17 +315,6 @@
     document.addEventListener('pointerup', end);
     document.addEventListener('pointercancel', end);
   })();
-  // How to play: shown by its rows, and once by itself before the very first light.
-  function showIntro() {
-    return new Promise((resolve) => {
-      const sheet = $('#sheet-how');
-      store.set(HOW_SEEN_KEY, true); // once per device, even if the page is reloaded with the sheet open
-      openSheet('how');
-      const obs = new MutationObserver(() => { if (sheet.hidden) { obs.disconnect(); store.set(HOW_SEEN_KEY, true); resolve(); } });
-      obs.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
-    });
-  }
-  $('#how-done').addEventListener('click', () => { store.set(HOW_SEEN_KEY, true); sounds.prime(); closeSheets(); });
   // Arcade sounds: a soft tick on each tap, a two-note chime for a good light, a run of notes for a
   // new best. Built with the Web Audio API on the first tap, so nothing plays uninvited.
   let audio = null;
@@ -437,7 +425,8 @@
     if (ti >= 0) $('#tabbar').style.setProperty('--i', ti);
     $('#tabbar').hidden = name === 'play' || name === 'cabinet';
     if (name !== 'play' && game.state !== 'idle' && game.state !== 'done') abandonGame();
-    if (name === 'home') { renderHome(); refreshStats(); refreshMe(); sizeDemo(); }
+    if (name === 'home') { renderHome(); refreshStats(); refreshMe(); }
+    if (name === 'home') tryRun(); else tryStop();
     if (name === 'cabinet' && !cabinetBusy) { redirect('home'); return; }
     if (name === 'play') {
       // Only an explicit tap starts a play; arriving here by Back/Forward shows the last result or goes home.
@@ -688,7 +677,7 @@
     $('#prize-sub').textContent = HONOURS() ? (closes ? `The game closes on ${closes}.` : 'Honours are given when the game closes.') : (closes ? `The game closes on ${closes}. Winners will be emailed.` : 'Winners will be emailed when the game closes.');
     if (isClosed() !== shownClosed) { shownClosed = isClosed(); renderHome(); } // the close passes while the page is open
     const pz = stats.prizes || {};
-    const put = (id, v) => { const el = $(id); const t = String(v || '').trim(); el.textContent = t || 'To be announced'; el.classList.toggle('tba', !t); };
+    const put = (id, v) => { const el = $(id); const t = String(v || '').trim(); el.textContent = t; el.hidden = !t; }; // no line at all until the owner names the prize
     put('#prize-everyone', pz.everyone);
     put('#prize-students', pz.students);
     put('#prize-teachers', pz.teachers);
@@ -846,10 +835,60 @@
   }
   function measure() { game.trackW = track.clientWidth; }
   window.addEventListener('resize', measure);
-  // The home preview light sweeps the width of its bar by a transform, whatever the screen width.
-  // the light's 2px edge stays 2px inside each end of the bar
-  function sizeDemo() { $$('.demo-track').forEach((d) => { if (d.clientWidth) d.style.setProperty('--sweep', (d.clientWidth - 14) + 'px'); }); }
-  window.addEventListener('resize', sizeDemo);
+  // The free try on Home: the bar there is the game's own, at the game's speed and scored the same way, so a tap
+  // shows what that light would have scored. Nothing is sent or kept, and it never uses up a play: the real game
+  // only starts from the green button, on its own screen, after paying.
+  const TRY_SPEED = 1000;
+  const tryEl = { bar: $('#try'), pin: $('#try-pin'), light: $('#try-marker'), note: $('#try-note') };
+  const tryState = { raf: 0, start: 0, phase: 0, target: 0.5, stopped: false, resume: 0, w: 0 };
+  const TRY_NOTE = 'Tap the bar to try it for free.';
+  function tryNew() {
+    tryState.target = (150 + Math.floor(Math.random() * 701)) / 1000;
+    tryState.phase = Math.random();
+    tryState.start = performance.now();
+    tryState.stopped = false;
+    tryEl.pin.style.left = (tryState.target * 100) + '%';
+    tryEl.light.classList.remove('hit', 'miss');
+  }
+  function tryDraw(pos) { tryEl.light.style.transform = `translateX(${pos * tryState.w}px)`; }
+  function tryLoop(now) {
+    if (tryState.stopped) return;
+    tryDraw(posAt(now - tryState.start, tryState.phase, TRY_SPEED));
+    tryState.raf = requestAnimationFrame(tryLoop);
+  }
+  function tryRun() {
+    cancelAnimationFrame(tryState.raf);
+    if (current !== 'home' || document.hidden || !tryEl.bar.getClientRects().length) return;
+    tryState.w = tryEl.bar.clientWidth;
+    if (tryState.stopped) return; // the last try's light stays where it stopped until the next tap
+    tryState.raf = requestAnimationFrame(tryLoop);
+  }
+  function tryStop() { cancelAnimationFrame(tryState.raf); }
+  function tryTap(e) {
+    if (tryState.stopped) { clearTimeout(tryState.resume); tryNew(); tryEl.note.textContent = TRY_NOTE; tryRun(); return; }
+    const ms = Math.round(touchTime(e) - DISPLAY_LAG_MS - tryState.start);
+    if (ms < 0) return;
+    cancelAnimationFrame(tryState.raf);
+    tryState.stopped = true;
+    const r = { phase: tryState.phase, target: tryState.target };
+    const pos = posAt(ms, r.phase, TRY_SPEED);
+    const s = roundScore(pos, r.target, TRY_SPEED);
+    let x = ms / TRY_SPEED + r.phase; x -= 2 * Math.floor(x / 2);
+    const err = Math.round((pos - r.target) * (x < 1 ? 1 : -1) * TRY_SPEED);
+    tryDraw(pos);
+    tryEl.light.classList.add(s >= HIT ? 'hit' : 'miss');
+    sounds.prime(); sounds.tap(); vibrate(10);
+    const how = s >= 999 || err === 0 ? 'perfect' : `${Math.abs(err)} ms ${err > 0 ? 'late' : 'early'}`;
+    tryEl.note.innerHTML = `That try scored <strong>${s}</strong>, ${how}. <span>Free tries don't count.</span>`;
+    clearTimeout(tryState.resume);
+    tryState.resume = setTimeout(() => { if (tryState.stopped) { tryNew(); tryRun(); } }, 2200);
+  }
+  tryEl.bar.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); tryTap(e); });
+  tryEl.bar.addEventListener('keydown', (e) => { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); tryTap(e); } });
+  tryEl.bar.addEventListener('click', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', tryRun);
+  window.addEventListener('resize', () => { if (tryEl.bar.clientWidth) tryState.w = tryEl.bar.clientWidth; });
+  tryNew();
 
   function renderDots() {
     $$('#rounds .dot').forEach((d, i) => {
@@ -861,8 +900,6 @@
   }
   function resetGameUI() {
     $('#result').hidden = true;
-    $('#practice-intro').hidden = true;
-    $('#practice-end').hidden = true;
     $('#game').hidden = false;
     $('#game').classList.remove('done');
     $('#game-msg').textContent = 'Ready';
@@ -889,9 +926,6 @@
   async function startGame() {
     if (!player) { go('home'); return; }
     if (game.state === 'countdown' || game.state === 'sweeping' || game.state === 'between' || game.state === 'loading') return;
-    if (needsPractice()) { openPractice(); return; }
-    game.practice = false;
-    $('#game').classList.remove('practice');
     armedAt = performance.now();
     game.play = null;
     if (game.pending && !game.sending) submitPending(); // an earlier play that has not reached the server yet
@@ -912,8 +946,6 @@
     fetching.catch(() => {});
     const m = $('#game-msg');
     m.textContent = 'Play 1 of 3';
-    // The first time, the rules sit over the game until Got it is tapped; nothing moves meanwhile.
-    if (!store.get(HOW_SEEN_KEY) && best == null) { await showIntro(); if (game.state !== 'loading') return; }
     try {
       res = await fetching;
     } catch (ex) {
@@ -948,7 +980,7 @@
     game.round = i;
     const r = game.play.rounds[i];
     const m = $('#game-msg');
-    m.textContent = `${game.practice ? 'Practice play' : 'Play'} ${i + 1} of 3`;
+    m.textContent = `Play ${i + 1} of 3`;
     setPin(r.target);
     marker.classList.remove('hit', 'miss', 'hide');
     measure();
@@ -979,8 +1011,6 @@
     // A scored play left before its last light waits on Home and carries on where it stopped.
     if (game.play && game.play.play_id && !scoredPlays.has(game.play.play_id) && !game.pending) openPlay = { play_id: game.play.play_id };
     game.state = 'idle';
-    game.practice = false;
-    $('#game').classList.remove('practice');
   }
 
   // Signed timing error in ms: positive = late (the light had passed the mark), negative = early.
@@ -1039,8 +1069,7 @@
     game.scores.push(s);
     game.errs.push(err);
     vibrate(10);
-    if (game.practice) { /* a practice light is kept nowhere */ }
-    else if (game.round < ROUNDS - 1) store.set(PROGRESS_KEY, { play_id: game.play.play_id, taps: game.taps, scores: game.scores, errs: game.errs });
+    if (game.round < ROUNDS - 1) store.set(PROGRESS_KEY, { play_id: game.play.play_id, taps: game.taps, scores: game.scores, errs: game.errs });
     else sendScore(); // the score leaves now, while its number shows
     requestAnimationFrame(() => afterRound(s, err)); // the score and the rest follow a frame later
   }
@@ -1051,7 +1080,7 @@
     if (game.state === 'sweeping' || game.state === 'between') onTap(e);
   });
   // A keyboard plays the whole game: Space or Enter starts from Home or the cabinet, stops the light
-  // (above), goes on from the practice boxes and plays again from the result. Buttons and fields on screen
+  // (above) and plays again from the result. Buttons and fields on screen
   // keep their own keys.
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' && e.code !== 'Enter') return;
@@ -1059,22 +1088,16 @@
     if (e.metaKey || e.ctrlKey || e.altKey || (onScreen && /^(input|textarea|select|button|a)$/i.test(t.tagName))) return;
     if ($$('.sheet').some((s) => !s.hidden)) return;
     if (e.repeat) return;
-    const box = current === 'play' && game.state === 'practice' && $$('.practice-box').find((b) => !b.hidden);
     if (current === 'home' && player && (credits > 0 || openPlay) && !isClosed()) { e.preventDefault(); playOrBuy(); }
     else if (current === 'cabinet' && !$('#cab-play').hidden) { e.preventDefault(); startPlay(); }
-    else if (box) { e.preventDefault(); box.querySelector('.btn').click(); }
     else if (current === 'play' && game.state === 'done' && !$('#result').hidden) { e.preventDefault(); $('#result-again').click(); }
   });
-  // The button just pressed (Start, Start practice) is hidden with its screen but can keep the focus, and
+  // The button just pressed (Start, Play again) is hidden with its screen but can keep the focus, and
   // with it the keys. Letting it go sends Enter and Space to the keys above, and no button is given a focus
   // ring the player never asked for.
   function dropHiddenFocus() { const a = document.activeElement; if (a && a !== document.body && a.blur && !a.getClientRects().length) a.blur(); }
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   const tapWord = () => (finePointer.matches ? 'Click or press Space when the white light is on the black line' : 'Tap when the white light is on the black line');
-  if (finePointer.matches) {
-    const step = $('#how-title').closest('.sheet').querySelector('.steps li'); if (step) step.textContent = 'Click or press Space when the white light is on the black line.';
-    $('#practice-rule').textContent = 'Click or press Space when the white light is on the black line.';
-  }
 
   // After the stop: the light's number under the bar and a verdict; then the next light.
   async function afterRound(s, err) {
@@ -1104,7 +1127,7 @@
     } else {
       await hold(LAST_HOLD_MS);
       if (game.state !== 'between') return;
-      if (game.practice) finishPractice(); else finishPlay();
+      finishPlay();
     }
   }
 
@@ -1129,53 +1152,6 @@
     game.sending = null;
     showResult(game.lastScore, r, note);
   }
-
-  // Practice: before a player's very first real play, three free lights, in a box that says it is a practice and
-  // a game card marked Practice. Nothing is scored or sent, and the lights are made up here, not the day's real
-  // ones. It can't be skipped; once done, it never comes back for that player.
-  const PRACTICE_KEY = 'preslink.practised';
-  const needsPractice = () => !!player && best == null && store.get(PRACTICE_KEY) !== player.tag;
-  const practiceRounds = () => [0, 1, 2].map(() => ({ phase: Math.floor(Math.random() * 1000) / 1000, target: (150 + Math.floor(Math.random() * 701)) / 1000 }));
-  function showPracticeBox(id) {
-    ['practice-intro', 'practice-end'].forEach((x) => { $('#' + x).hidden = x !== id; });
-    $('#game').hidden = true;
-    $('#result').hidden = true;
-    sizeDemo();
-    dropHiddenFocus(); // Enter or Space goes on (see the keys above)
-  }
-  function openPractice() {
-    game.state = 'practice';
-    store.set(HOW_SEEN_KEY, true); // the practice box carries the rules
-    showPracticeBox('practice-intro');
-  }
-  $('#practice-go').addEventListener('click', () => {
-    if (game.state !== 'practice') return;
-    sounds.prime();
-    resetGameUI();
-    game.practice = true;
-    game.play = { play_id: null, speed_ms: 1000, rounds: practiceRounds() };
-    $('#game').classList.add('practice');
-    $('#play-credits').textContent = 'Practice'; $('#play-credits').hidden = false;
-    const g = $('#game');
-    g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter');
-    armedAt = performance.now();
-    $('#tap-hint').classList.add('live');
-    beginRound(0);
-  });
-  function finishPractice() {
-    game.state = 'practice';
-    game.practice = false;
-    $('#game').classList.remove('practice');
-    $('#tap-hint').classList.remove('live');
-    store.set(PRACTICE_KEY, player.tag);
-    $('#practice-score').textContent = Math.round(game.scores.reduce((a, b) => a + b, 0) / ROUNDS);
-    showPracticeBox('practice-end');
-  }
-  $('#practice-real').addEventListener('click', () => {
-    if (game.state !== 'practice') return;
-    game.state = 'idle';
-    startGame();
-  });
 
   // Sends the play waiting in game.pending; answers { r, note } and keeps the player's numbers up to date.
   const sentPlays = new Set(); // plays this device has tried to send: "already scored" then means saved
@@ -1743,7 +1719,6 @@
     try {
       ['preslink.prevBest', 'preslink.prevRank', PROGRESS_KEY].forEach((k) => store.del(k));
       adoptPlayer(await api('signin', { initials, code }));
-      store.set(HOW_SEEN_KEY, true); // they have played before
       $('#signin-name').value = ''; $('#signin-code').value = '';
       toast(`Welcome back, ${player.display}`);
       go('you');
@@ -1755,7 +1730,7 @@
   // ---------------------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------------------
-  // The welcome: on every open and reload (decided in the head), about a second and a half. A tap skips it.
+  // The welcome: once each visit (the first page of a tab; a reload skips it, decided in the head), two seconds. A tap skips it.
   const splashDone = new Promise((resolve) => {
     const el = $('#splash');
     if (!el) { resolve(); return; }
@@ -1770,6 +1745,7 @@
     };
     const returning = /session_id=|cancelled=/.test(location.search) || document.documentElement.classList.contains('no-splash');
     if (returning) { finish(); return; }
+    try { sessionStorage.setItem('preslink.nosplash', '1'); } catch (_) { /* private mode: it plays each time */ }
     setTimeout(() => finish(true), reduceMotion() ? 500 : 2000);
     el.addEventListener('click', () => finish(true));
   });
@@ -1789,7 +1765,7 @@
     } else if (pending) store.del(PENDING_KEY);
     if (DEMO) toast('Demo: payments and scores are simulated on this device.', false, 4000);
     else fetch(CONFIG.SUPABASE_URL + '/functions/v1/api', { method: 'OPTIONS' }).catch(() => {}); // wakes the server function, so the first tap that needs it does not wait
-    store.del('preslink.practice'); // left by the practice rounds of an earlier version
+    ['preslink.practice', 'preslink.practised', 'preslink.howSeen'].forEach((k) => store.del(k)); // left by earlier versions (practice rounds, the intro)
 
     showCachedStats();
     renderHome();

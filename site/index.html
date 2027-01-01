@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
-  <script src="splash.js?v=1"></script>
+  <script src="splash.js?v=2"></script>
   <title>PresLink Arcade | Presentation Brothers College Charity, Cork</title>
   <meta name="description" content="Play PresLink Arcade, the charity game of PresLink at Presentation Brothers College, Cork. €2 a game raises money for schools in Ghana and Nigeria.">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -121,7 +121,7 @@
   <!-- the game's server: connect while the page is still loading -->
   <link rel="preconnect" href="https://bsovummlmfclefdlvsic.supabase.co" crossorigin>
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=72">
+  <link rel="stylesheet" href="styles.css?v=73">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -162,10 +162,10 @@
       <h1 class="hero-h">Stop the light on the line.</h1>
       <p class="hero-rule">Tap when the white light is on the black line. <span>Every game gives you three plays.</span></p>
       <p class="notice" id="home-notice" hidden></p>
-      <div class="demo-track" aria-hidden="true"><span class="demo-pin"></span><span class="demo-marker"></span></div>
+      <button class="demo-track try" id="try" type="button" aria-label="Free try: tap to stop the light" aria-describedby="try-note"><span class="demo-pin" id="try-pin"></span><span class="demo-marker" id="try-marker"></span></button>
+      <p class="try-note" id="try-note" aria-live="polite">Tap the bar to try it for free.</p>
       <button class="btn btn-primary btn-xl" id="home-play" type="button">Play for €2</button>
       <p class="bundles-line"><button class="link" type="button" data-bundle="triple">3 games for €5</button><button class="link" type="button" data-bundle="seven">7 games for €10</button></p>
-      <button class="howto" type="button" data-sheet="how"><span class="how-ic" aria-hidden="true">?</span>How to play</button>
     </div>
     <div class="home-top">
       <div class="home-top-head"><h2 id="home-top-h">Top scores</h2><button class="link" type="button" data-go="board">Leaderboard <span aria-hidden="true">›</span></button></div>
@@ -199,23 +199,6 @@
 
   <!-- ================= PLAY ================= -->
   <section class="screen screen-game" data-screen="play" hidden>
-    <div class="card practice-box" id="practice-intro" hidden>
-      <button class="back" type="button" data-go="home" aria-label="Back">‹</button>
-      <p class="practice-tag">Practice</p>
-      <h2>This is a practice</h2>
-      <p>Three free plays to learn the game. They don't count.</p>
-      <div class="demo-track" aria-hidden="true"><span class="demo-pin"></span><span class="demo-marker"></span></div>
-      <p class="practice-rule" id="practice-rule">Tap when the white light is on the black line.</p>
-      <button class="btn btn-primary btn-xl" type="button" id="practice-go">Start practice</button>
-    </div>
-    <div class="card practice-box" id="practice-end" hidden>
-      <button class="back" type="button" data-go="home" aria-label="Back">‹</button>
-      <p class="practice-tag">Practice done</p>
-      <strong class="practice-score" id="practice-score">0</strong>
-      <h2>Your game is next</h2>
-      <p>This one counts. You get three plays.</p>
-      <button class="btn btn-primary btn-xl" type="button" id="practice-real">Start my game</button>
-    </div>
     <div class="game" id="game">
       <div class="game-top">
         <button class="back" type="button" data-go="home" aria-label="Back">‹</button>
@@ -279,10 +262,10 @@
   <section class="screen" data-screen="prize" hidden>
     <div class="title"><h1 data-honours="Honours">Prizes</h1><p class="title-sub" id="prize-sub">Winners will be emailed when the game closes.</p></div>
     <div class="prize-grid">
-      <article class="card prize" data-prize="everyone"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top score</h2><p class="prize-what tba" id="prize-everyone">To be announced</p><p class="prize-lead" id="lead-everyone"></p></div></article>
-      <article class="card prize" data-prize="students"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top student</h2><p class="prize-what tba" id="prize-students">To be announced</p><p class="prize-lead" id="lead-students"></p></div></article>
-      <article class="card prize" data-prize="teachers"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top teacher</h2><p class="prize-what tba" id="prize-teachers">To be announced</p><p class="prize-lead" id="lead-teachers"></p></div></article>
-      <article class="card prize" data-prize="first_play"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Best first game</h2><p class="prize-what tba" id="prize-first-play">To be announced</p><p class="prize-lead" id="lead-first-play"></p></div></article>
+      <article class="card prize" data-prize="everyone"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top score</h2><p class="prize-what" id="prize-everyone" hidden></p><p class="prize-lead" id="lead-everyone"></p></div></article>
+      <article class="card prize" data-prize="students"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top student</h2><p class="prize-what" id="prize-students" hidden></p><p class="prize-lead" id="lead-students"></p></div></article>
+      <article class="card prize" data-prize="teachers"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Top teacher</h2><p class="prize-what" id="prize-teachers" hidden></p><p class="prize-lead" id="lead-teachers"></p></div></article>
+      <article class="card prize" data-prize="first_play"><div class="prize-media"><img alt="" hidden></div><div class="prize-body"><h2>Best first game</h2><p class="prize-what" id="prize-first-play" hidden></p><p class="prize-lead" id="lead-first-play"></p></div></article>
     </div>
   </section>
 
@@ -422,20 +405,6 @@
   </div>
 </div>
 
-<div class="sheet" id="sheet-how" role="dialog" aria-modal="true" aria-labelledby="how-title" hidden>
-  <div class="sheet-head"><h2 id="how-title">How to play</h2><button class="close" type="button" data-close aria-label="Close">×</button></div>
-  <div class="sheet-body">
-    <div class="card">
-      <ol class="steps">
-        <li>Tap when the white light is on the black line.</li>
-        <li>Each game is three plays. Your score is the average of the three.</li>
-        <li data-honours="The highest scores on the leaderboard are honoured when the game closes.">The highest scores on the leaderboard win when the game closes.</li>
-      </ol>
-    </div>
-    <button class="btn btn-primary btn-xl page-cta" type="button" id="how-done">Got it</button>
-  </div>
-</div>
-
 <!-- Optional: people at the school join the Students or Teachers board with their school email. -->
 <!-- After the first play: the two things to keep, an email for the news and the code that collects. -->
 <div class="sheet sheet-tall" id="sheet-contact" role="dialog" aria-modal="true" aria-labelledby="contact-title" hidden>
@@ -535,6 +504,6 @@
 <script src="config.js"></script>
 <!-- the demo backend loads only when no server is configured -->
 <script src="demo.js?v=1"></script>
-<script src="app.js?v=63"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>
