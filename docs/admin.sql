@@ -74,7 +74,7 @@ select p.initials, p.claim_code, p.credits, p.last_seen_at
 
 -- Before taking real money: remove the demo payments (free plays recorded while no Stripe key was set),
 -- so "raised so far" starts from zero. Run in the Supabase SQL editor.
--- delete from public.payments where stripe_session_id like 'demo_%';
+-- delete from public.payments where stripe_session_id like 'cs_demo_%' or stripe_session_id like 'demo_%';
 
 -- Launch day, after all testing: start the campaign from a clean slate. This removes every test player with
 -- their plays (scores, taps, device details), payments and free plays, and the sign-in lockouts, so no test score
@@ -85,3 +85,4 @@ select p.initials, p.claim_code, p.credits, p.last_seen_at
 -- delete from public.free_plays;
 -- delete from public.players;
 -- delete from public.auth_attempts;
+-- delete from public.checkouts;

@@ -96,6 +96,7 @@ input[readonly] { background: var(--panel); }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
 .code-line .code { font-size: 22px; }
 .tag { display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--red); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; vertical-align: 2px; }
+.tag.warn { color: #8a5a00; background: #fff6dc; border-color: #f0d48a; text-transform: none; letter-spacing: 0; font-size: 12px; padding: 1px 6px; white-space: nowrap; }
 .detail .status { margin: 10px 0 0; }
 .status:empty { display: none; }
 .tbl-wrap + p, .pager + p { margin-top: 10px; }
@@ -141,3 +142,13 @@ tr.cf-row > td { background: var(--panel); }
   .figures { grid-template-columns: 1fr 1fr; }
   .detail dl { grid-template-columns: 110px 1fr; }
 }
+
+/* The owner's page: two plain cards, one column */
+.owner-main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+.owner-card { border: 1px solid var(--line); border-radius: 8px; padding: 20px 20px 22px; margin: 0 0 18px; }
+.owner-card h2 { font-size: 18px; margin: 0 0 6px; }
+.owner-card h3 { font-size: 15px; margin: 22px 0 2px; }
+.owner-card .btn.primary { margin-top: 16px; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row-btns .btn { margin-top: 16px; }
+.owner > .top { height: 56px; }

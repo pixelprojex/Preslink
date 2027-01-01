@@ -3,9 +3,8 @@
 A web app, opened from a QR code on any device with a browser, for the PresLink charity at Presentation Brothers College, Cork.
 Scan a QR code, tap **Play · €2**, pay with Apple Pay, Google Pay or a card, and
 **stop the light on the line**: a **game** (what you pay for: €2, or 3 games for €5, 7 for €10) is three
-**plays**, and its score is the average of the three, out of 1,000. One campaign, three boards (Everyone,
-Students, Teachers) and prizes at the end, plus two spot prizes (the best single play and the best first
-game). Every payment goes to PresLink. The words are kept apart everywhere: you buy games, each game has three
+**plays**, and its score is the average of the three, up to 999 (nobody can score 1,000). One campaign, three boards (Everyone,
+Students, Teachers) and prizes at the end, plus one spot prize (the best score on a player's first game). Every payment goes to PresLink. The words are kept apart everywhere: you buy games, each game has three
 plays.
 
 There is no sign-up. On the first tap a small sheet asks for two or three letters (your initials),
@@ -22,19 +21,17 @@ Presentation Brothers College can optionally give their school email to join the
 already has the same letters you still get them, shown with a small blue numbered bubble on your circle (the second JAK
 carries a 2), so nobody is ever refused.
 
-Before a player's very first real play comes a **practice**, once: after paying, Start opens a big box ("This
-is a practice: three free plays to learn the game, they don't count"), the three plays run on a game card
-edged in gold and marked Practice, and a second box ("Practice done", the practice score, "Now for real")
-leads into the real play. It can't be skipped (Back leaves, and it is there again next time), it never comes
-back once done, and a player who already has a score never sees it. Practice plays are made up on the
-device, not the day's real ones, and nothing about them is sent to the server or uses a game.
+There is no separate practice any more (people took it for the real game). Instead the bar on Home is a **free
+try**: it moves at the game's own speed, and a tap stops it and says what that light would have scored ("That try
+scored 866, 10 ms late. Free tries don't count."). Nothing about a try is sent to the server or uses a game. The
+real game only ever starts from the green button, after paying, on its own screen marked Play 1 of 3.
 
 The look is white and plain, after Duolingo (white pages and cards with a light grey edge, white buttons with
 a lip, large titles, tabs underlined in green, initials tiles in one of eight muted pastel colours that the player can change on the You tab, a progress ring) in one palette taken from the PresLink mark (two chain links: the Ghana flag's red, yellow and green with its star, and purple, white and black), each colour with one job: purple for PresLink, the charity and the school; green for things you do and for success; the logo's yellow for the game (first place, prize cards); grey for everything secondary; red only for errors. The one gradient is the game's bar, a warm sweep from pale yellow to orange. The logo and the running
 total raised sit at the top of every screen; there is a tab bar (Play, Leaderboard, About, You), a Prizes page
 with a white card per prize (its photo, or a trophy on pale yellow until there is one), and very
-little text. Home is one centred column: the headline and its one rule, the game's bar, Play, the two bundles,
-How to play, the top three scores (with a link to the full leaderboard; three open places and "Be the first"
+little text. Home is one centred column: the headline and its one rule, the free try (the game's bar), Play, the two bundles as
+text links, the top three scores (with a link to the full leaderboard; three open places and "Be the first"
 while the board is empty), then the charity in one purple line and the permission line. The leaderboard has pill tabs, your
 place on that board at a glance ("You're 4th with 254"), a podium for the top three (a crown over first, on a
 yellow step; grey steps for second and third) and everyone else in plain rows, with your row tinted green. The
@@ -98,7 +95,9 @@ open Supabase.
 | `site/app.js` | Front-end logic and the game |
 | `site/admin.html`, `site/admin.css`, `site/admin.js` | The committee console: its own plain page with a menu (overview, payments, players, winners, blocked names) |
 | `site/config.js` | **The only file you must edit**: Supabase URL and publishable key |
-| `site/mock.js` | Demo backend. Active only while `config.js` is empty, so the site works before Supabase is wired |
+| `site/owner.html`, `site/owner.js` | The owner page: Stripe, the closing date, the goal and the prize texts (committee code and owner code) |
+| `site/mock.js`, `site/demo.js` | Demo backend, loaded by `demo.js` only while `config.js` is empty, so the site works before Supabase is wired |
+| `site/splash.js`, `site/poster.js`, `site/qr.js` | The pages' small scripts, kept in files so the Content-Security-Policy allows no inline script |
 | `site/qr.html` | Old poster address; forwards to `poster.html` |
 | `site/robots.txt`, `site/sitemap.xml` | For search engines: everything may be crawled, and the page with its photos (see **Search engines**) |
 | `.github/workflows/indexnow.yml`, `site/2bd96824e96199e73fa1d53b924ff191.txt` | Tells Bing and the other IndexNow search engines after every release that the page changed |
@@ -135,6 +134,10 @@ open Supabase.
 | `supabase/migrations/0030_integrity.sql` | The closing date enforced, taps checked against the real time, sign-in lockouts that grow, demo checkouts granted once, Stripe refunds (`refund_payment`, `payments.refunded_cents`) taken off the total and the plays |
 | `supabase/migrations/0031_committee_controls.sql` | The console's controls: free plays (`free_plays`, `admin_give_play`, at most `settings.free_play_limit` each), the winners ranked as the public site ranks them (`admin_winners`), the blocked-names list (`admin_blocked`, `admin_unblock_initials`, the built-in list stays), the campaign at a glance (`admin_campaign`), refunds in the payments list and a player's record |
 | `supabase/migrations/0032_pause_and_boards.sql` | Two safety controls for the committee: pause payments (`payments_paused`, `admin_set_paused`; the API answers `PAUSED` to a new checkout while games already bought still play) and move a player off a school board (`admin_unboard`: back to Everyone, school email cleared) |
+| `supabase/migrations/0033_fair_ties.sql` | Ties settled by skill: every board ranks a game by its score, then its best play, second and third (kept in `plays.lights`), and only then by time (`board_detail`, `first_games`); a game with all three plays within 2 ms is marked `check_reason = 'precise'`; the committee's winners carry `level` and `check`; the best single play is no longer a prize |
+| `tests/` | The checks (`cd tests && npm install && npm test`): `npm run sql` builds a throwaway Postgres from every migration and tests ties, checks, limits and grants; `npm run api` runs the real API against a fake database and Stripe; `npm run e2e` drives every page in Chromium under the site's own security headers; `node e2e/shots.cjs <folder>` saves every screen |
+| `supabase/migrations/0034_security.sql` | Fixes from the 1 January 2027 attack review: a right sign-in code no longer clears the wrong-code count, the committee lock needs 200 misses from everyone (the API stops one connection after 8), open checkouts count towards the spending limits (`checkouts`, `note_checkout`), a length limit on the school email |
+| `docs/security/2027-01-01-attacks.md` | The 45 attacks tried against the real code, what was open, how each was fixed, and the owner's switches |
 | `site/poster.html` | The poster in four formats, `?f=a3`, `a4`, `social` and `message` (QR from the vendored encoder in `site/vendor/`) |
 | `site/posters/` | The four poster files, served at `/a3`, `/a4`, `/social` and `/message` |
 | `tools/posters.cjs` | Saves the four poster files from `poster.html` (Playwright) |
@@ -143,7 +146,7 @@ open Supabase.
 | `supabase/functions/api/index.ts` | Register, checkout, confirm payment, start play, submit score, committee actions (including Stripe connect) |
 | `supabase/functions/stripe-webhook/index.ts` | Receives Stripe's payment confirmation |
 | `docs/admin.sql` | Extra SQL for the committee (most day-to-day admin is in the committee console) |
-| `netlify.toml` | Netlify settings and security headers |
+| `netlify.toml` | Netlify settings and security headers: scripts only from this site (Content-Security-Policy), HSTS, no framing |
 
 ## Launch checklist
 
@@ -175,19 +178,20 @@ switches it back on.
 ### 2. Stripe (payments)
 
 The Stripe account must be opened by an adult in the charity's name, with the charity's bank account
-and registered details. A student cannot be the account holder. The owner connects it with one call;
+and registered details. A student cannot be the account holder. The owner connects it on the owner page;
 nobody needs to open Supabase.
 
 1. Create the account at <https://dashboard.stripe.com/register>. Stay in **Test mode** for now.
 2. **Developers → API keys** → copy the **Secret key** (`sk_test_...`).
-3. Send the key with the owner code (see "What the owner changes"):
-   `{"action":"admin","code":"<committee code>","owner_code":"<owner code>","op":"stripe_connect","secret_key":"sk_test_..."}`.
+3. Open the owner page (your link with `/owner` on the end), sign in with the committee code and the owner code,
+   paste the key under **Payments** and press **Connect Stripe**. (The same call by hand:
+   `{"action":"admin","code":"<committee code>","owner_code":"<owner code>","op":"stripe_connect","secret_key":"sk_test_..."}`.)
    The site checks the key with Stripe, creates the webhook endpoint (`.../functions/v1/stripe-webhook`,
    listening for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and
    `charge.refunded`) and stores the key and the webhook signing secret in the database table `app_secrets`,
    which only the server can read. The console's Overview then shows payments as on, in test or live mode.
    Free plays stop at once.
-4. `stripe_disconnect` removes the key, deletes the webhook endpoint and brings the free plays back.
+4. **Disconnect** on the owner page (`stripe_disconnect`) removes the key, deletes the webhook endpoint and brings the free plays back.
    Connecting a new key replaces the old webhook endpoint, so you can repeat step 3 any time.
 5. Optional but recommended: apply for Stripe's reduced nonprofit pricing (search "Stripe nonprofit
    pricing" in the Stripe support site) and switch on Apple Pay and Google Pay under **Settings →
@@ -213,7 +217,7 @@ the request came from.
 
 1. Open the site on your device. Tap **Play · €2**. Stripe's test page opens.
 2. Pay with card number `4242 4242 4242 4242`, any future expiry, any CVC, any postcode.
-3. You land back in the coin cabinet: the coin goes into the slot and a token drops into the tray for each play. Tap Start. A new player first gets the practice (three free lights, then **Play for real**). Then three lights, the result, and the If you win sheet asking for an email (a school email joins the Students or Teachers board on its own). Check the leaderboard after.
+3. You land back in the coin cabinet: the coin goes into the slot and a token drops into the tray for each play. Tap Start. Then three lights, the result, and the If you win sheet asking for an email (a school email joins the Students or Teachers board on its own). Check the leaderboard after.
 4. In Supabase → **Table Editor** you will see the player, the payment and the play.
 5. In Stripe → **Developers → Webhooks** the endpoint should show a successful delivery.
 
@@ -232,11 +236,11 @@ the request came from.
 
 ### 6. Prizes at the end
 
-1. The owner sets the closing date and the five prize texts (Everyone, Students, Teachers, Best play,
-   First play), each with a photo if there is one, through the API with the owner code (below). They
+1. The owner sets the closing date and the four prize texts (Everyone, Students, Teachers, First game),
+   each with a photo if there is one, through the API with the owner code (below). They
    appear on the Prizes page as typed, one card per prize; an empty line shows "To be announced". Under each
-   prize the page shows who holds it right now (the top of each board, the best single light and the best first
-   play, ranked as the Terms say), or "No scores yet".
+   prize the page shows who holds it right now (the top of each board and the best first game, ranked as the
+   Terms say), or "No scores yet".
 2. At the end, **Winners** in the console shows the top three of each prize, ranked exactly as the site
    ranks them, with their codes and emails, and a CSV.
 3. Announce the initials. A winner shows their **You** tab (or the saved code picture): the initials and the
@@ -256,7 +260,7 @@ charity**:
 - The committee page, the poster tools and the poster files say `noindex`, so the game's page is the one
   people find. Deploy previews are kept out of Google by Netlify itself.
 - Icons at 48, 96, 192 and 512 px give Google and phones a sharp logo; the photos have descriptive alt text.
-- The welcome shows on every open and reload (a pen draws the two links in their colours, they close with a clink, the star lands and the name rises; about two seconds, a tap skips it), not on the way back from Stripe and never for a crawler.
+- The welcome shows once each visit, not on every reload (a pen draws the two links in their colours, they close with a clink, the star lands and the name rises; about two seconds, a tap skips it), not on the way back from Stripe and never for a crawler.
 - The icons are all square, as Google and browsers require: the mark on a white tile. `favicon.ico` (16, 32 and 48 px) and `apple-touch-icon.png` (180 px) sit at the root, where browsers and iPhones look without being told; every page links them with the SVG tile icon (`assets/icon.svg`), and the manifest carries the 192, 512 and maskable 512.
 - A missing address shows `404.html`: the mark, one line and a button back to the game.
   Search engines and link previews never get it: they see the page at once.
@@ -326,8 +330,11 @@ changes the site. Every change asks first, in a box under what was clicked, then
   - **Cancel play** and **Restore**, on each play, with an optional reason kept with it.
   - **Ban** and **Unban**. A banned player can't pay or play and leaves the boards and the winners.
   - **Reset name**: a random new name, with the same code.
-- **Winners**: the top three of each prize (Everyone, Students, Teachers, Best play, First game), ranked
-  exactly as the public site ranks them, with codes and emails, and a CSV.
+- **Winners**: the top three of each prize (Everyone, Students, Teachers, First game), ranked exactly as the
+  public site ranks them, with codes and emails, and a CSV. **Level: play-off** marks two games identical to the
+  millisecond on all three plays (the earlier ranks higher; for a prize, a play-off settles it). **Check in
+  person** marks a game whose three plays were all within 2 ms of the line: ask the winner to play one game in
+  front of the committee before giving the prize.
 - **Blocked names**: initials nobody can choose for a new name. The committee's own can be unblocked; the
   site's built-in list stays.
 
@@ -342,15 +349,17 @@ the function's `OWNER_CODE` secret.
 - To set it: Supabase, Edge Functions, Secrets, add `OWNER_CODE`.
 - The demo backend's owner code is `OWNER`.
 
-The owner's own page for these changes is a later step. Until then, the calls below do the same thing:
+The owner page (`/owner`, linked from nowhere, not indexed) does Stripe, the closing date, the goal and the four
+prize texts, with the committee code and the owner code, both kept for that tab only. The same calls by hand, and
+the ones the page leaves out (the site's words and photos):
 
 ```
 curl -X POST "$SUPABASE_URL/functions/v1/api" -H "Content-Type: application/json" -H "apikey: $SUPABASE_KEY" \
   -d '{"action":"admin","code":"<committee code>","owner_code":"<owner code>","op":"settings","prizes":{"everyone":"€50 voucher"},"ends_on":"2026-12-12","goal_cents":200000}'
 ```
 
-- `settings`: the goal, the closing date and the five prize texts (Everyone, Students, Teachers, Best play,
-  First play). They show on the Prizes page as typed.
+- `settings`: the goal, the closing date and the prize texts (Everyone, Students, Teachers, First game: the keys
+  `everyone`, `students`, `teachers`, `first_play`). They show on the Prizes page as typed.
 - `set_content` and `upload_image`: the site's words and photos (below).
 - `stripe_connect` and `stripe_disconnect`: payments on or off (section 2 above).
 - `set_code` needs the committee code alone: the committee changes its own code (at least eight characters) on the console's Overview.
@@ -361,7 +370,7 @@ The spending limits and the prize mode are rows in `settings`, changed in SQL (s
 The content document (`set_content`) holds: `hero.title`, `hero.subtitle`, `notice`, `about.intro_title`,
 `about.intro_text`, `about.intro_image`, `about.stories[]` (`image`, `title`, `text`), `contact` (`email`,
 `phone`, `instagram`, `website`), `org` (`name`, `rcn`, `email`) and `prize_photos` (`everyone`, `students`,
-`teachers`, `best_light`, `first_play`); `upload_image` takes `type` and base64 `data` and returns a public
+`teachers`, `first_play`); `upload_image` takes `type` and base64 `data` and returns a public
 `url` to put in it. The site shows the document at once: `stats()` carries it.
 
 ## Names, codes and signing back in
@@ -379,8 +388,8 @@ The content document (`set_content`) holds: `hero.title`, `hero.subtitle`, `noti
   (which needs the line itself), 10 ms off 866, 20 ms 767, 30 ms 685, 50 ms 562, a tenth of the bar 396, a fifth 290,
   half the bar 188, seven tenths 128 and the far end about 80, never zero. An ordinary play lands in the hundreds
   and the top of the board is earned. Taps are whole milliseconds and every mark sits on the same millisecond grid,
-  so a 999 needs the exact millisecond (equal scores on a board: the earlier one wins; equal best lights are split by
-  the next-best light, then the one after).
+  so a 999 needs the exact millisecond (equal scores on a board are split by the game's best play, then its second,
+  then its third; only games identical to the millisecond fall back to the earlier one, marked for a play-off).
   The play's score is the average of the three lights. The sweep is a fixed second
   per pass. The light is drawn by the first game's frame loop: each light notes the moment it starts and every frame
   places the light at the position for the time since then. A tap counts at the moment the finger touched the glass
@@ -433,6 +442,15 @@ The advisor reports two things on purpose:
   passed.
 - Every play is logged with its three tap times. The committee reviews the top scores before announcing and can
   void a play. The terms say so.
+- Ties are settled by skill, not by luck or spending (migration 0033): equal scores are split by the game's best
+  play, then its second, then its third. Only two games identical to the millisecond on all three plays fall back to
+  time (the earlier ranks higher), and the committee page marks them **Level: play-off**. In simulations of a
+  500-player campaign this happens at the top in roughly 1 to 8 campaigns in 100, depending on how skilled the
+  crowd is.
+- Nobody scores 1,000: a play's best is 999, at exactly 0 ms from the line, and a whole game needs that three times.
+  A game with all three plays within 2 ms (each 963 or more) is marked **Check in person** for the committee, who
+  can ask the winner to play one game in front of them before giving a prize (the Terms say so). That is the
+  answer to a scripted score: the browser cannot be trusted, a person in the room can.
 - A play left half-way (a refresh, Back, a phone call) carries on at its next light; the lights already played keep
   their scores, so leaving is never a way to try the same lights again. A finished play can never be replayed.
 - After the closing date (`ends_on`, end of that day in Dublin) no checkout opens and no play starts; a play under
@@ -532,8 +550,9 @@ real money):
 
 - **No chance in who wins.** Everyone plays the same three lights on a given day, and every mark sits on the
   same 1 ms grid as taps, so a perfect tap is possible on every light. Nothing in a score is random.
-- **No prize or figure tied to spending.** The spot prizes are the best single light and the best
-  score on a first play; the public boards show scores, not how many plays anyone has bought, and stop at
+- **No prize or figure tied to spending.** The one spot prize is the best score on a player's first game
+  (the best single play was dropped in 0033: with hundreds of players someone always hits 0 ms, so it would
+  end in a tie at 999 decided by who played most); the public boards show scores, not how many plays anyone has bought, and stop at
   the top 20 (a player further down sees their own row).
 - **Spending limits.** €20 a day and €100 in the campaign per player, checked by the server before every
   checkout; the You tab shows what the player has donated. At a limit the message only states it ("That's the €20

@@ -56,6 +56,11 @@
     const best = scoredPlays(p.id).reduce((m, x) => Math.max(m, x.score), null);
     return { id: p.id, tag: tag(p.id), initials: p.initials, suffix: p.suffix || 1, display: disp(p), role: p.role || 'everyone', school_email: p.school_email || null, contact_email: p.contact_email || null, claim_code: p.claim_code, credits: p.credits, banned: !!p.banned, colour: p.colour || 0, ...spendOf(p.id), best, best_this_week: best, best_light: bestLightOf(p.id), open_play: open ? { play_id: open.id, speed_ms: open.speed_ms, rounds: open.rounds } : null };
   };
+  // A game's order on a board, as board_detail(): its score, then its plays best first, then the earlier game.
+  const gameKey = (x) => [x.score, ...((x.taps && x.rounds) ? x.taps.map((t, i) => roundScore(t, x.rounds[i].phase, x.rounds[i].target, x.speed_ms)) : [x.score || 0]).sort((a, b) => b - a)];
+  const gameCmp = (a, b) => { const ka = gameKey(a), kb = gameKey(b); for (let i = 0; i < 4; i++) { const d = (kb[i] ?? -1) - (ka[i] ?? -1); if (d) return d; } return String(a.finished_at).localeCompare(String(b.finished_at)); };
+  // Within 2 ms of the line on every play (each 963 or more): the committee checks it before a prize.
+  const playCheck = (lights) => (lights.length === 3 && (lights[2] >= 963 || Math.round((lights[0] + lights[1] + lights[2]) / 3) >= 940) ? 'precise' : null);
   const board = (role, week, withIds) => {
     if (role === 'everyone') role = null;
     const best = {};
@@ -63,36 +68,27 @@
       const pl = db.players[p.player_id];
       if (!pl || (pl.banned && !withIds)) return;
       const b = best[p.player_id];
-      if (!b || p.score > b.score || (p.score === b.score && p.finished_at < b.finished_at)) best[p.player_id] = { ...p, plays: (b ? b.plays : 0) + 1 };
+      if (!b || gameCmp(p, b) < 0) best[p.player_id] = { ...p, plays: (b ? b.plays : 0) + 1 };
       else b.plays += 1;
     });
     return Object.values(best).map((p) => ({ ...p, player: db.players[p.player_id] }))
       .filter((p) => !role || p.player.role === role)
-      .sort((a, b) => b.score - a.score || a.finished_at.localeCompare(b.finished_at))
+      .sort(gameCmp)
       .map((p, i) => ({ rank: i + 1, tag: tag(p.player_id), initials: disp(p.player), role: p.player.role || 'everyone', colour: p.player.colour || 0, score: p.score, achieved_at: p.finished_at, plays: p.plays, best_light: bestLightOf(p.player_id),
-        ...(withIds ? { play_id: p.id, player_id: p.player_id, claim_code: p.player.claim_code, banned: !!p.player.banned } : {}) }));
+        ...(withIds ? { play_id: p.id, player_id: p.player_id, claim_code: p.player.claim_code, banned: !!p.player.banned } : {}),
+        ...(withIds ? { lights: gameKey(p).slice(1), check: playCheck(gameKey(p).slice(1)) } : {}) }));
   };
-  // Spot prizes as the database's: best light split by the second- and third-best lights; first play
-  // split by that play's lights.
-  const lightsOf = (x) => (x.taps && x.rounds) ? x.taps.map((t, i) => roundScore(t, x.rounds[i].phase, x.rounds[i].target, x.speed_ms)) : [x.score || 0];
-  const cmp3 = (a, b) => { for (let i = 0; i < 3; i++) { const d = (b[i] ?? -1) - (a[i] ?? -1); if (d) return d; } return 0; };
-  const spotPrizes = () => {
+  // The spot prize as the database's first_games(): each player's first game, by score, then its plays, then time.
+  const firstGames = () => {
     const ok = db.plays.filter((x) => x.score != null && !x.voided && db.players[x.player_id] && !db.players[x.player_id].banned);
-    const byPlayer = {};
-    ok.forEach((x) => { (byPlayer[x.player_id] = byPlayer[x.player_id] || []).push(x); });
-    const row = (pid, extra) => { const p = db.players[pid]; return { tag: tag(pid), initials: disp(p), role: p.role || 'everyone', colour: p.colour || 0, ...extra }; };
-    let light = null, lightKey = null;
-    let first = null, firstKey = null;
-    Object.entries(byPlayer).forEach(([pid, plays]) => {
-      const all = plays.flatMap((x) => lightsOf(x).map((l) => ({ l, at: x.finished_at }))).sort((a, b) => b.l - a.l || String(a.at).localeCompare(String(b.at)));
-      const top = all.slice(0, 3).map((z) => z.l);
-      if (!light || cmp3(top, lightKey) < 0 || (cmp3(top, lightKey) === 0 && all[0].at < light.achieved_at)) { light = row(pid, { score: top[0], achieved_at: all[0].at }); lightKey = top; }
-      const f = plays.slice().sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))[0];
-      const fk = [f.score, ...lightsOf(f).sort((a, b) => b - a)];
-      const cmpF = (a, b) => { for (let i = 0; i < 4; i++) { const d = (b[i] ?? -1) - (a[i] ?? -1); if (d) return d; } return 0; };
-      if (!first || cmpF(fk, firstKey) < 0 || (cmpF(fk, firstKey) === 0 && f.finished_at < first.achieved_at)) { first = row(pid, { score: f.score, achieved_at: f.finished_at }); firstKey = fk; }
-    });
-    return { best_light: light, first_play: first };
+    const firsts = {};
+    ok.forEach((x) => { const f = firsts[x.player_id]; if (!f || String(x.started_at) < String(f.started_at)) firsts[x.player_id] = x; });
+    return Object.values(firsts).sort(gameCmp);
+  };
+  const spotPrizes = () => {
+    const f = firstGames()[0];
+    const p = f && db.players[f.player_id];
+    return { best_light: null, first_play: f ? { tag: tag(p.id), initials: disp(p), role: p.role || 'everyone', colour: p.colour || 0, score: f.score, achieved_at: f.finished_at } : null };
   };
   const stats = () => ({
     total_raised_cents: db.payments.reduce((s, p) => s + p.amount_cents, 0), goal_cents: db.settings.goal_cents, prize_text: '', ends_on: db.settings.ends_on || '', prizes: db.settings.prizes || {}, prize_mode: db.settings.prize_mode === 'honours' ? 'honours' : 'prizes',
@@ -291,25 +287,13 @@
           case 'campaign': return campaign();
           // The top three of each prize slot as the boards and spotPrizes() rank them, with the codes and emails.
           case 'winners': {
-            const row = (p, rank, score, at, lights) => ({ rank, player_id: p.id, initials: disp(p), role: p.role || 'everyone', score, achieved_at: at, lights: lights || null, claim_code: p.claim_code, contact_email: p.contact_email || null, school_email: p.school_email || null, banned: !!p.banned });
-            const byTag = {}; Object.values(db.players).forEach((p) => { byTag[tag(p.id)] = p; });
-            const top3 = (role) => board(role).slice(0, 3).map((r) => row(byTag[r.tag], r.rank, r.score, r.achieved_at));
-            const byPlayer = {};
-            db.plays.filter((x) => x.score != null && !x.voided && db.players[x.player_id] && !db.players[x.player_id].banned).forEach((x) => { (byPlayer[x.player_id] = byPlayer[x.player_id] || []).push(x); });
-            const cmpN = (a, c, n) => { for (let i = 0; i < n; i++) { const d = (c[i] ?? -1) - (a[i] ?? -1); if (d) return d; } return 0; };
-            const light = [], first = [];
-            Object.entries(byPlayer).forEach(([pid, plays]) => {
-              const all = plays.flatMap((x) => lightsOf(x).map((l) => ({ l, at: x.finished_at }))).sort((a, c) => c.l - a.l || String(a.at).localeCompare(String(c.at)));
-              light.push({ pid, key: all.slice(0, 3).map((z) => z.l), at: all[0].at });
-              const f = plays.slice().sort((a, c) => String(a.started_at).localeCompare(String(c.started_at)))[0];
-              first.push({ pid, key: [f.score, ...lightsOf(f).sort((a, c) => c - a).slice(0, 3)], at: f.finished_at });
-            });
-            light.sort((a, c) => cmpN(a.key, c.key, 3) || String(a.at).localeCompare(String(c.at)));
-            first.sort((a, c) => cmpN(a.key, c.key, 4) || String(a.at).localeCompare(String(c.at)));
+            const row = (p, rank, score, at, lights) => ({ rank, player_id: p.id, initials: disp(p), role: p.role || 'everyone', score, achieved_at: at, lights: lights || null, check: playCheck(lights || []), claim_code: p.claim_code, contact_email: p.contact_email || null, school_email: p.school_email || null, banned: !!p.banned });
+            // Level: identical (score and plays) to the place above or below.
+            const level = (rows) => rows.map((r, i) => ({ ...r, level: [rows[i - 1], rows[i + 1]].some((o) => o && o.score === r.score && JSON.stringify(o.lights) === JSON.stringify(r.lights)) })).slice(0, 3);
+            const top = (role) => level(board(role, null, true).filter((r) => !r.banned).slice(0, 4).map((r, i) => row(db.players[r.player_id], i + 1, r.score, r.achieved_at, r.lights)));
+            const firsts = level(firstGames().slice(0, 4).map((x, i) => row(db.players[x.player_id], i + 1, x.score, x.finished_at, gameKey(x).slice(1))));
             const cp = campaign();
-            return { everyone: top3(null), students: top3('student'), teachers: top3('teacher'),
-              best_light: light.slice(0, 3).map((x, i) => row(db.players[x.pid], i + 1, x.key[0], x.at, x.key)),
-              first_play: first.slice(0, 3).map((x, i) => row(db.players[x.pid], i + 1, x.key[0], x.at, x.key.slice(1))),
+            return { everyone: top(null), students: top('student'), teachers: top('teacher'), first_play: firsts,
               ends_on: cp.ends_on, closes_at: cp.closes_at, prize_mode: cp.prize_mode };
           }
           case 'set_code': {
@@ -357,7 +341,7 @@
           case 'settings': {
             if (b.goal_cents != null) db.settings.goal_cents = b.goal_cents;
             if (b.ends_on != null) { if (b.ends_on !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(b.ends_on)) fail('BAD_DATE'); db.settings.ends_on = b.ends_on; }
-            if (b.prizes && typeof b.prizes === 'object') { ['students', 'teachers', 'everyone', 'best_light', 'first_play'].forEach((k) => { if (b.prizes[k] != null) db.settings.prizes[k] = String(b.prizes[k]).slice(0, 200); }); }
+            if (b.prizes && typeof b.prizes === 'object') { ['students', 'teachers', 'everyone', 'first_play'].forEach((k) => { if (b.prizes[k] != null) db.settings.prizes[k] = String(b.prizes[k]).slice(0, 200); }); }
             save(db); return { ok: true };
           }
           default: fail('BAD_ADMIN_OP');

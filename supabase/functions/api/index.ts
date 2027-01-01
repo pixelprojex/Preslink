@@ -14,8 +14,8 @@
 // Stripe: the owner connects it (admin op "stripe_connect", with the owner code): the key is
 // checked with Stripe, the webhook endpoint is created, and both secrets are kept in app_secrets,
 // which only the service role can read. A STRIPE_SECRET_KEY environment secret, if set, wins.
-//   SITE_URL            optional, e.g. https://preslink.netlify.app (used for Stripe return URLs;
-//                       falls back to the browser's Origin header)
+//   SITE_URL            optional, e.g. https://preslink.netlify.app (Stripe return URLs and the terms link;
+//                       with payments live it falls back to https://preslink.netlify.app, never to the Origin header)
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -34,6 +34,9 @@ async function secretGet(key: string): Promise<string> {
 }
 const STRIPE_API = (Deno.env.get("STRIPE_API_BASE") ?? "https://api.stripe.com").replace(/\/$/, "");
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
+// Where Stripe sends a payer back, and where the terms link points, once payments are live. Never taken from the
+// browser then: a made-up Origin must not turn a real checkout into a link back to another site.
+const LIVE_SITE = SITE_URL || "https://preslink.netlify.app";
 
 export const BUNDLES: Record<string, { credits: number; amount: number; label: string }> = {
   single: { credits: 1, amount: 200, label: "1 game" },
@@ -125,13 +128,32 @@ export async function stripe(method: "GET" | "POST" | "DELETE", path: string, pa
   return data;
 }
 
-function siteOrigin(req: Request): string {
-  if (SITE_URL) return SITE_URL;
+function siteOrigin(req: Request, live: boolean): string {
+  if (live || SITE_URL) return LIVE_SITE;
+  // Demo mode only (no Stripe key): the page's own address, so a local copy of the site works too.
   const origin = req.headers.get("origin") ?? "";
   if (/^https:\/\/[a-z0-9.-]+$/i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     return origin;
   }
   throw new HttpError(400, "NO_SITE_URL");
+}
+
+// The connection a request came from, as a short scrambled key that changes every day: enough to count wrong codes
+// from one place without keeping anyone's internet address. Empty when the platform gives none. Only the address
+// Supabase's edge (Cloudflare) sets itself is used: x-forwarded-for can be written by the caller, so it is ignored.
+export async function clientKey(req: Request): Promise<string> {
+  const ip = (req.headers.get("cf-connecting-ip") ?? "").trim() || (req.headers.get("x-real-ip") ?? "").trim();
+  if (!ip) return "";
+  const day = new Date().toISOString().slice(0, 10);
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`preslink|${day}|${ip}`)));
+  return Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+// A count per connection: refused while locked, and one more added when `failed` (a wrong code, a new player).
+async function connectionLocked(scope: string) {
+  if (scope) await rpc("check_locked", { p_scope: scope });
+}
+async function connectionNote(scope: string, max: number, lock: string) {
+  if (scope) { try { await rpc("note_attempt", { p_scope: scope, p_ok: false, p_max: max, p_lock: lock }); } catch { /* the count is a guard, never a reason to fail */ } }
 }
 
 function clampInt(v: unknown, lo: number, hi: number, dflt: number): number {
@@ -154,7 +176,12 @@ const ROLES = new Set(["student", "teacher", "everyone"]);
 // (set_contact raises BAD_SCHOOL_EMAIL); checking here first saves a round trip.
 const SCHOOL_EMAIL = /^[^\s@]+@(pbccork\.ie|pbc-cork\.ie)$/; // anything before the @
 
-async function register(body: Body) {
+async function register(req: Request, body: Body) {
+  // A whole school can share one connection, so the ceiling is high: it only stops a script.
+  const conn = await clientKey(req);
+  const scope = conn ? "register-conn:" + conn : "";
+  await connectionLocked(scope);
+  await connectionNote(scope, 2000, "1 hour");
   const role = String(body.role ?? "everyone");
   if (!ROLES.has(role)) throw new HttpError(400, "BAD_ROLE");
   const initials = body.initials == null ? null : String(body.initials).toUpperCase().trim();
@@ -183,7 +210,7 @@ async function contact(body: Body) {
   const email = body.email.replace(/\s+/g, "").toLowerCase();
   if (email.length < 6 || email.length > 120 || !ANY_EMAIL.test(email)) throw new HttpError(400, "BAD_EMAIL");
   const school = body.school_email == null ? "" : String(body.school_email).replace(/\s+/g, "").toLowerCase();
-  if (school !== "" && !SCHOOL_EMAIL.test(school)) throw new HttpError(400, "BAD_SCHOOL_EMAIL");
+  if (school !== "" && (school.length > 120 || !SCHOOL_EMAIL.test(school))) throw new HttpError(400, "BAD_SCHOOL_EMAIL");
   return await rpc("set_contact", { p_id: playerId, p_email: email, p_school_email: school === "" ? null : school });
 }
 
@@ -201,12 +228,13 @@ async function checkout(req: Request, body: Body) {
   if (player.banned) throw new HttpError(403, "BANNED");
   // The committee can pause payments: no new checkout opens, and games already bought still play.
   if (await paymentsPaused()) throw new HttpError(403, "PAUSED");
-  const origin = siteOrigin(req);
+  const live = !!(await stripeKey());
+  const origin = siteOrigin(req, live);
   // The spending limits (a day's and the campaign's): DAILY_LIMIT or SPEND_LIMIT before any checkout opens.
   await rpc("spend_check", { p_player_id: playerId, p_amount_cents: b.amount });
 
   // Demo mode: with no Stripe key configured, games are free and clearly labelled as such.
-  if (!(await stripeKey())) {
+  if (!live) {
     const id = `cs_demo_${bundle}_${playerId}_${crypto.randomUUID().replace(/-/g, "")}`;
     return { url: `${origin}/?session_id=${id}`, session_id: id, demo: true };
   }
@@ -230,6 +258,8 @@ async function checkout(req: Request, body: Body) {
     "payment_intent_data[description]": `PresLink Arcade: ${b.label} (${player.initials})`,
     "payment_intent_data[metadata][player_id]": playerId,
     submit_type: "pay",
+    // A checkout left open can't be paid later, past a pause or the limits: Stripe's shortest life, just over 30 min.
+    expires_at: String(Math.floor(Date.now() / 1000) + 1830),
   };
   if (source) params["metadata[source]"] = source;
 
@@ -254,6 +284,8 @@ async function checkout(req: Request, body: Body) {
     });
   }
 
+  // Counted towards the spending limits until it is paid or expires (migration 0034).
+  await rpc("note_checkout", { p_session_id: session.id, p_player_id: playerId, p_amount_cents: b.amount });
   return { url: session.url, session_id: session.id };
 }
 
@@ -291,8 +323,10 @@ async function confirm(body: Body) {
     p_source: "confirm",
   });
 
-  // Returning the player lets a browser that lost its storage recover its account from the receipt URL.
-  const player = await rpc("me_player", { p_id: meta.player_id });
+  // Returning the player lets a browser that lost its storage recover its account from the return link, but only in
+  // the hour after the checkout opened: an old link must not hand anyone the player's code and emails.
+  const fresh = Date.now() / 1000 - Number(s.created ?? 0) < 3600;
+  const player = fresh ? await rpc("me_player", { p_id: meta.player_id }) : undefined;
   return { paid: true, granted: grant.granted, credits_added: b.credits, bundle: meta.bundle, player };
 }
 
@@ -352,12 +386,22 @@ async function colour(body: Body) {
   return await rpc("set_colour", { p_id: playerId, p_colour: c });
 }
 
-async function signin(body: Body) {
+async function signin(req: Request, body: Body) {
   const initials = String(body.initials ?? "").toUpperCase().trim();
   const code = String(body.code ?? "").replace(/\D/g, "");
   if (!/^[A-Z]{2,3}(#\d{1,3})?$/.test(initials)) throw new HttpError(400, "BAD_INITIALS");
   if (!/^\d{4}$/.test(code)) throw new HttpError(400, "BAD_SIGNIN");
-  return await rpc("signin_player", { p_initials: initials, p_code: code });
+  // Wrong codes are counted per set of initials (in the database) and per connection (here), so one place can't
+  // guess its way through many players either.
+  const conn = await clientKey(req);
+  const scope = conn ? "signin-conn:" + conn : "";
+  await connectionLocked(scope);
+  try {
+    return await rpc("signin_player", { p_initials: initials, p_code: code });
+  } catch (e) {
+    if (e instanceof HttpError && e.message === "BAD_SIGNIN") await connectionNote(scope, 50, "1 hour");
+    throw e;
+  }
 }
 
 const ADMIN_OPS = new Set(["overview", "emails", "void", "ban", "block", "set_code", "settings", "player", "reset_name", "stripe_status", "stripe_connect", "stripe_disconnect", "payments", "players", "set_content", "upload_image", "give_play", "winners", "blocked", "campaign", "pause", "unboard"]);
@@ -405,9 +449,9 @@ async function stripeStatus() {
   return { connected: true, mode: key.startsWith("sk_live_") ? "live" : "test", account, webhook, from_env: fromEnv };
 }
 const SECRET_KEYS = ["stripe_secret_key", "stripe_webhook_secret", "stripe_webhook_id", "stripe_account"];
-const PRIZE_KEYS = new Set(["students", "teachers", "everyone", "best_light", "first_play"]);
+const PRIZE_KEYS = new Set(["students", "teachers", "everyone", "first_play"]);
 
-// body.prizes: null (leave alone) or an object whose keys are the five prize slots; each value is
+// body.prizes: null (leave alone) or an object whose keys are the four prize slots; each value is
 // stored as settings.prize_<key>, cut to 200 characters.
 function parsePrizes(v: unknown): Record<string, string> | null {
   if (v == null) return null;
@@ -420,7 +464,21 @@ function parsePrizes(v: unknown): Record<string, string> | null {
   return out;
 }
 
-async function admin(body: Body) {
+async function admin(req: Request, body: Body) {
+  // Eight wrong committee codes stop that connection for 15 minutes; the shared ceiling in the database is 200, so
+  // one person can no longer lock the committee out.
+  const conn = await clientKey(req);
+  const scope = conn ? "admin-conn:" + conn : "";
+  await connectionLocked(scope);
+  try {
+    return await adminOp(body);
+  } catch (e) {
+    if (e instanceof HttpError && e.message === "BAD_ADMIN") await connectionNote(scope, 8, "15 minutes");
+    throw e;
+  }
+}
+
+async function adminOp(body: Body) {
   const code = String(body.code ?? "");
   const op = String(body.op ?? "");
   if (!code || code.length > 200) throw new HttpError(400, "BAD_ADMIN");
@@ -601,12 +659,12 @@ export async function handler(req: Request): Promise<Response> {
 
   try {
     switch (body.action) {
-      case "register": return json(await register(body));
+      case "register": return json(await register(req, body));
       case "update": return json(await update(body));
       case "contact": return json(await contact(body));
-      case "signin": return json(await signin(body));
+      case "signin": return json(await signin(req, body));
       case "colour": return json(await colour(body));
-      case "admin": return json(await admin(body));
+      case "admin": return json(await admin(req, body));
       case "me": return json(await me(body));
       case "checkout": return json(await checkout(req, body));
       case "confirm": return json(await confirm(body));

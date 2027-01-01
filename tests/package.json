@@ -1,0 +1,14 @@
+{
+  "name": "preslink-tests",
+  "private": true,
+  "description": "Checks for PresLink Arcade: the database (every migration, in a throwaway Postgres) and the site in a browser.",
+  "scripts": {
+    "sql": "node sql/run.cjs",
+    "api": "node --experimental-strip-types api/run.mjs",
+    "e2e": "node e2e/run.cjs",
+    "test": "node sql/run.cjs && node --experimental-strip-types api/run.mjs && node e2e/run.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17"
+  }
+}

@@ -10,6 +10,10 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(self \"https://checkout.stripe.com\")"
+    # Scripts only from this site (every page's script is a file of its own, none inline), the database as the one
+    # other address, and no framing. Inline styles stay allowed: the pages set a few style attributes.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://bsovummlmfclefdlvsic.supabase.co; font-src 'self'; connect-src 'self' data: blob: https://bsovummlmfclefdlvsic.supabase.co; media-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000"
 
 # The pages and config.js are checked on every load. The app's code and styles are always asked for with a
 # version (app.js?v=40), and the version changes whenever the file does, so a phone keeps each version for a
@@ -174,6 +178,16 @@
 
 [[headers]]
   for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/owner.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/owner"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
