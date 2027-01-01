@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/icon.svg?v=7" type="image/svg+xml">
   <link rel="shortcut icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=7">
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=10">
 </head>
 <body>
 
@@ -117,7 +117,8 @@
     <section data-page="winners" hidden>
       <div class="head"><h2>Winners</h2><button class="btn small" type="button" id="win-csv">Download CSV</button></div>
       <p class="muted" id="win-sub"></p>
-      <p class="muted small">Ties are split as the Terms say: on a board the earlier score wins; for best play, the next-best play; for first game, that game's plays.</p>
+      <p class="small"><b>Before giving any prize, ask the winner to play one game in front of you.</b> The game runs on their phone, so a score can be faked by someone who writes code; a real top player will score close to their best in a few tries.</p>
+      <p class="muted small">Equal scores are split by the game's best play, then its second, then its third. Two games identical to the millisecond are marked <b>Level: play-off</b>: hold a play-off for the prize. A game of 940 or more, or with every play within 2 ms of the line, is marked <b>Check in person</b>: a person rarely plays that well, and a script easily does.</p>
       <p class="muted small">Committee members and staff mentors can play but can't win prizes. If one is placed, the next player takes the place.</p>
       <div id="win-slots"></div>
     </section>
@@ -138,7 +139,7 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 <script src="config.js"></script>
-<script>if (!(window.PRESLINK_CONFIG || {}).SUPABASE_URL) document.write('<script src="mock.js?v=45"><\/script>');</script>
-<script src="admin.js?v=11"></script>
+<script src="demo.js?v=1"></script>
+<script src="admin.js?v=12"></script>
 </body>
 </html>

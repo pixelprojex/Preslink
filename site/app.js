@@ -692,7 +692,6 @@
     put('#prize-everyone', pz.everyone);
     put('#prize-students', pz.students);
     put('#prize-teachers', pz.teachers);
-    put('#prize-best-light', pz.best_light);
     put('#prize-first-play', pz.first_play);
   }
 
@@ -1234,12 +1233,14 @@
     const fg = $('#gauge-fg'), C = 326.73;
     fg.style.transition = 'none'; fg.style.strokeDasharray = `0 ${C}`; void fg.getBoundingClientRect();
     fg.style.transition = '';
-    requestAnimationFrame(() => { fg.style.strokeDasharray = `${(Math.max(0, Math.min(1000, score)) / 1000 * C).toFixed(1)} ${C}`; });
+    requestAnimationFrame(() => { fg.style.strokeDasharray = `${(Math.max(0, Math.min(999, score)) / 999 * C).toFixed(1)} ${C}`; });
     if (r) { store.set('preslink.prevBest', best); if (rank != null) store.set('preslink.prevRank', rank); }
     countUp($('#result-score'), 0, score, 650, String);
     const lights = r && Array.isArray(r.rounds) && r.rounds.length === ROUNDS ? r.rounds.map((x) => Number(x)) : game.scores;
-    // The three lights the score is the average of
-    $('#result-rounds').innerHTML = lights.map((s, i) => `<div class="lt"><span>Play ${i + 1}</span><strong>${s}</strong></div>`).join('');
+    // The three plays the score is the average of, each with how far off it was (timed to the millisecond)
+    const errs = Array.isArray(game.errs) ? game.errs : [];
+    const off = (e) => (e == null || !Number.isFinite(e) ? '' : e === 0 ? 'Perfect' : `${Math.abs(e)} ms ${e > 0 ? 'late' : 'early'}`);
+    $('#result-rounds').innerHTML = lights.map((s, i) => `<div class="lt"><span>Play ${i + 1}</span><strong>${s}</strong>${off(errs[i]) ? `<em>${off(errs[i])}</em>` : ''}</div>`).join('');
     $('#result-best').textContent = r && best != null ? best : '–';
     $('#result-rank').textContent = rank ? '#' + rank : '–';
     renderResultEmail();
@@ -1509,8 +1510,8 @@
     prefetchBoards(false, ['everyone', 'student', 'teacher']); // the other tabs open at once
   }
   setInterval(() => { if (document.hidden) return; if (current === 'board') loadBoard(); if (current === 'prize') refreshLeads(); }, 20000); // the board and the prizes stay live while open
-  // Prizes: who holds each prize right now. The tops of the three boards come from the boards; the best single
-  // light and the best first play from the server's spot prizes (decided by skill, with tie-breaks, as the Terms say).
+  // Prizes: who holds each prize right now. The tops of the three boards come from the boards; the best first game
+  // from the server's spot prizes (decided by skill, with tie-breaks, as the Terms say).
   let spot = null;
   const leadHtml = (r, me) => `<span class="lead-k">${me ? 'You lead' : 'Leading'}</span>${avatarHtml(r.initials, false, r.colour)}<strong>${esc(String(r.score))}</strong>`;
   function paintLeads() {
@@ -1518,7 +1519,6 @@
     put('#lead-everyone', (boardCache.everyone || [])[0]);
     put('#lead-students', (boardCache.student || [])[0]);
     put('#lead-teachers', (boardCache.teacher || [])[0]);
-    put('#lead-best-light', spot && spot.best_light);
     put('#lead-first-play', spot && spot.first_play);
   }
   async function refreshLeads() {

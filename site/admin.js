@@ -230,6 +230,8 @@
   async function refreshOverview() {
     const o = await guarded(() => call('overview'));
     if (o) overview = o;
+    // The leaders are the Winners page's first places, so the two pages always agree on who leads.
+    if (overview) { try { overview.winners = await call('winners'); } catch (_) { overview.winners = null; } }
     return overview;
   }
 
@@ -262,21 +264,16 @@
     const many = (k, one, more) => `${k} ${k === 1 ? one : more}`;
     $('#ov-roles').textContent = `${many(r.student || 0, 'student', 'students')} · ${many(r.teacher || 0, 'teacher', 'teachers')} · ${r.everyone || 0} everyone`;
     const tb = $('#ov-leaders tbody'); tb.innerHTML = '';
-    const board = d.board || [];
     const emailOf = (id) => { const e = (d.emails || []).find((x) => x.player_id === id); return e ? (e.contact_email || e.school_email || '') : ''; };
     const lead = (label, row, scoreText) => {
       const tr = document.createElement('tr');
       tr.innerHTML = row ? `<td>${label}</td><td>${esc(row.initials)}</td><td class="num">${esc(scoreText)}</td><td>${esc(row.claim_code)}</td><td>${esc(emailOf(row.player_id))}</td>` : `<td>${label}</td><td class="muted" colspan="4">Nobody yet</td>`;
       tb.appendChild(tr);
     };
-    const top = (pred) => board.filter(pred).sort((a, b) => b.score - a.score || String(a.finished_at).localeCompare(String(b.finished_at)))[0];
-    lead('Everyone board', top((x) => !x.banned), (top((x) => !x.banned) || {}).score);
-    lead('Students board', top((x) => !x.banned && x.role === 'student'), (top((x) => !x.banned && x.role === 'student') || {}).score);
-    lead('Teachers board', top((x) => !x.banned && x.role === 'teacher'), (top((x) => !x.banned && x.role === 'teacher') || {}).score);
-    const sp = d.spot || {};
-    const rowFor = (initials) => board.find((x) => x.initials === initials);
-    lead('Best play', sp.best_light ? rowFor(sp.best_light.initials) || { initials: sp.best_light.initials, claim_code: '', player_id: '' } : null, sp.best_light ? sp.best_light.score : '');
-    lead('First game', sp.first_play ? rowFor(sp.first_play.initials) || { initials: sp.first_play.initials, claim_code: '', player_id: '' } : null, sp.first_play ? sp.first_play.score : '');
+    const w = d.winners || {};
+    const first = (k) => (w[k] || [])[0] || null;
+    [['everyone', 'Everyone board'], ['students', 'Students board'], ['teachers', 'Teachers board'], ['first_play', 'First game']]
+      .forEach(([k, label]) => { const r = first(k); lead(label, r, r ? r.score : ''); });
     const dd = $('#ov-days tbody'); dd.innerHTML = '';
     (d.by_day || []).forEach((x) => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${esc(when(x.day + 'T12:00:00', false))}</td><td class="num">${x.payments}</td><td class="num">${euro(x.amount_cents)}</td>`; dd.appendChild(tr); });
     if (!dd.children.length) dd.innerHTML = '<tr><td colspan="3" class="muted">No payments yet.</td></tr>';
@@ -543,21 +540,25 @@
   // Winners --------------------------------------------------------------------
   // The top three of each prize slot, ranked as the public site ranks them, with what the committee needs at the
   // close: the emails to reach a winner and the code they show to collect.
-  const SLOTS = [['everyone', 'Everyone board'], ['students', 'Students board'], ['teachers', 'Teachers board'], ['best_light', 'Best play'], ['first_play', 'First game']];
+  const SLOTS = [['everyone', 'Everyone board'], ['students', 'Students board'], ['teachers', 'Teachers board'], ['first_play', 'First game']];
   loaders.winners = async () => {
     const res = await guarded(() => call('winners'));
     if (!res) return;
     const closed = res.closes_at && new Date(res.closes_at) <= Date.now();
     $('#win-sub').textContent = !res.ends_on ? 'Standings now. No closing date is set yet.'
       : closed ? `Final places: the game closed after ${dayName(res.ends_on)}.` : `Standings now: they can change until the game closes after ${dayName(res.ends_on)}.`;
+    // The game's three plays, and what to do before the prize: a play-off when two games are identical to the
+    // millisecond, and a game in front of the committee when every play was within 2 ms of the line.
     const lights = (k, w) => {
       const l = Array.isArray(w.lights) ? w.lights : [];
-      if (k === 'best_light') return l.length > 1 ? ` <span class="muted small">then ${l.slice(1).join(', ')}</span>` : '';
-      return k === 'first_play' && l.length ? ` <span class="muted small">plays ${l.join(', ')}</span>` : '';
+      const notes = [];
+      if (w.level) notes.push('<span class="tag warn" title="This game is identical to the next place\'s, to the millisecond: the earlier one ranks higher. For a prize, a play-off settles it.">Level: play-off</span>');
+      if (w.check === 'precise') notes.push('<span class="tag warn" title="A score of 940 or more, or every play within 2 ms of the line: a person rarely plays that well. Ask the player to play a game in front of the committee before giving a prize.">Check in person</span>');
+      return (l.length > 1 ? ` <span class="muted small">plays ${l.join(', ')}</span>` : '') + (notes.length ? ' ' + notes.join(' ') : '');
     };
     $('#win-slots').innerHTML = SLOTS.map(([k, label]) => {
       const rows = (res[k] || []).map((w) => `<tr><td class="num">${w.rank}</td><td><a href="#players" data-player="${esc(w.initials)}">${esc(w.initials)}</a>${w.banned ? ' <span class="muted">(banned)</span>' : ''}</td><td class="num">${w.score}${lights(k, w)}</td><td><strong class="code">${esc(w.claim_code)}</strong></td><td>${esc(w.contact_email || '–')}</td><td>${esc(w.school_email || '–')}</td><td>${esc(when(w.achieved_at))}</td></tr>`).join('');
-      return `<h3>${label}</h3><div class="tbl-wrap"><table class="tbl" data-slot="${k}"><thead><tr><th class="num">Place</th><th>Name</th><th class="num">${k === 'best_light' ? 'Light' : 'Score'}</th><th>Code</th><th>Email</th><th>School email</th><th>When</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`;
+      return `<h3>${label}</h3><div class="tbl-wrap"><table class="tbl" data-slot="${k}"><thead><tr><th class="num">Place</th><th>Name</th><th class="num">Score</th><th>Code</th><th>Email</th><th>School email</th><th>When</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`;
     }).join('');
   };
   // The places as they stand when the button is pressed.
