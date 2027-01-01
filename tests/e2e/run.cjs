@@ -21,6 +21,11 @@ const localStorage_has = (keys, k) => keys.some((x) => x.startsWith(k));
     await page.reload({ waitUntil: 'networkidle' });
     check(await text(page, '#home-play') === 'Play for €2', 'Home: the button says what a game costs', await text(page, '#home-play'));
     check(/Be the first/.test(await text(page, '#home-board') || ''), 'Home: an empty board invites the first score');
+    // The charity first: a card at the top of Home with the money raised; the menu is in the header, the page you are on marked.
+    check(/A charity game for PresLink/.test(await text(page, '.charity') || '') && /raised/.test(await text(page, '.charity-n') || ''), 'Home: the charity card leads, with the money raised', await text(page, '.charity-n'));
+    check(await page.$eval('.charity', (n) => n.getBoundingClientRect().top) < await page.$eval('.hero-card', (n) => n.getBoundingClientRect().top), 'Home: the charity card comes before the game');
+    check(JSON.stringify(await page.$$eval('.appbar #tabbar button', (b) => b.map((x) => x.textContent.trim()))) === JSON.stringify(['Play', 'Leaderboard', 'Charity', 'You']), 'the header menu has four plain words');
+    check(await page.$eval('#tabbar [aria-current="page"]', (b) => b.dataset.tab).catch(() => null) === 'play', 'the menu marks the page you are on');
     // The free try: the bar on Home moves, a tap stops it and says what it scored, and nothing is used up or sent.
     check(/try it for free/.test(await text(page, '#try-note')), 'Home: the bar invites a free try', await text(page, '#try-note'));
     const x0 = await page.$eval('#try-marker', (m) => m.style.transform); await page.waitForTimeout(250);
@@ -45,6 +50,7 @@ const localStorage_has = (keys, k) => keys.some((x) => x.startsWith(k));
     await page.waitForSelector('#game.sweeping', { timeout: 8000 });
     check(await page.$$eval('.sheet:not([hidden])', (s) => s.length) === 0, 'Start opens the game itself, with nothing in front of it');
     check(await text(page, '#game-msg') === 'Play 1 of 3', 'the game says which play it is', await text(page, '#game-msg'));
+    check(await page.$eval('#tabbar', (n) => !n.closest('[hidden]') && n.getBoundingClientRect().height > 0), 'the menu stays in the header during a game');
     for (let i = 0; i < 3; i++) { await page.waitForSelector('#game.sweeping', { timeout: 8000 }); await page.waitForTimeout(420 + i * 90); await page.tap('#game'); }
     await page.waitForSelector('#result:not([hidden])', { timeout: 10000 });
     await page.waitForTimeout(1200);

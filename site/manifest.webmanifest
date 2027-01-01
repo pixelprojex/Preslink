@@ -5,7 +5,7 @@
   "lang": "en-IE",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "categories": ["games", "education"],
