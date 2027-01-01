@@ -120,8 +120,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <!-- the game's server: connect while the page is still loading -->
   <link rel="preconnect" href="https://bsovummlmfclefdlvsic.supabase.co" crossorigin>
-  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=73">
+  <link rel="preload" href="fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=74">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -139,25 +139,29 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- Tab icons: flat shapes in the text colour (grey, green when chosen) with white details. -->
-    <symbol id="i-play" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor"/><path d="M9.8 7.6v8.8a.8.8 0 0 0 1.2.7l7-4.4a.8.8 0 0 0 0-1.4l-7-4.4a.8.8 0 0 0-1.2.7z" fill="#fff"/></symbol>
-    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M12 2l8 3v6.5c0 4.6-3.3 8.3-8 10.5-4.7-2.2-8-5.9-8-10.5V5z" fill="currentColor"/><path d="M12 6.4l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff"/></symbol>
-    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M2.6 12h18.8M12 2.4c3.2 2.6 3.2 16.6 0 19.2M12 2.4c-3.2 2.6-3.2 16.6 0 19.2" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></symbol>
-    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="9.2" r="3.6" fill="#fff"/><path d="M5.2 19a7 7 0 0 1 13.6 0 10 10 0 0 1-13.6 0z" fill="#fff"/></symbol>
   </defs>
 </svg>
 
-<main class="shell">
-  <header class="appbar">
+<header class="appbar">
+  <div class="appbar-in">
     <a class="brand" href="#home" aria-label="PresLink Arcade home"><img src="assets/preslink-mark.svg?v=5" alt="" width="23" height="30"><span>PresLink <b>Arcade</b></span></a>
-    <div class="raised" id="raised" aria-live="polite">
-      <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring-fg" id="ring-fg" cx="18" cy="18" r="15.5" stroke-dasharray="0 97.4"/></svg>
-      <span class="raised-t"><span class="raised-n odo" id="raised-n" aria-label="€0">€0</span><span class="raised-l">raised</span></span>
-    </div>
-  </header>
+    <nav class="tabbar" id="tabbar" aria-label="Main">
+      <button type="button" data-tab="play">Play</button>
+      <button type="button" data-tab="board">Leaderboard</button>
+      <button type="button" data-tab="about">Charity</button>
+      <button type="button" data-tab="you">You</button>
+    </nav>
+  </div>
+</header>
+<main class="shell">
 
   <!-- ================= HOME ================= -->
   <section class="screen" data-screen="home">
+    <button class="charity" type="button" data-go="about">
+      <span class="charity-top"><img src="assets/crest.svg?v=10" alt="" width="28" height="34"><span class="charity-t"><b>A charity game for PresLink</b><span class="hero-cause">Every cent after card fees goes to the Presentation Brothers' schools in Ghana and Nigeria.</span></span><span class="charity-go" aria-hidden="true">›</span></span>
+      <span class="charity-bar" aria-hidden="true"><span class="charity-fill" id="home-goal-fill"></span></span>
+      <span class="charity-n" aria-live="polite"><b><span class="raised-n odo" id="raised-n" aria-label="€0">€0</span> raised</b><span id="home-goal"></span></span>
+    </button>
     <div class="hero-card">
       <h1 class="hero-h">Stop the light on the line.</h1>
       <p class="hero-rule">Tap when the white light is on the black line. <span>Every game gives you three plays.</span></p>
@@ -171,11 +175,6 @@
       <div class="home-top-head"><h2 id="home-top-h">Top scores</h2><button class="link" type="button" data-go="board">Leaderboard <span aria-hidden="true">›</span></button></div>
       <ol class="card board home-board" id="home-board" aria-labelledby="home-top-h"></ol>
     </div>
-    <button class="cause" type="button" data-go="about">
-      <img class="cause-crest" src="assets/crest.svg?v=10" alt="" width="24" height="29">
-      <span class="hero-cause">Every cent after card fees goes to PresLink, the school's charity.</span>
-      <span class="cause-go" aria-hidden="true">›</span>
-    </button>
     <p class="fine home-fine">Under 18s need a parent's or guardian's permission to pay.</p>
   </section>
 
@@ -235,6 +234,7 @@
         <p class="result-note" id="result-note" hidden></p>
         <button class="btn btn-primary btn-xl" type="button" id="result-again">Play again</button>
         <p class="bundles-line" id="result-topup" hidden><button class="link" type="button" data-bundle="triple">3 games for €5</button><button class="link" type="button" data-bundle="seven">7 games for €10</button></p>
+        <p class="result-thanks">Thank you for supporting PresLink.</p>
       </div>
       <div class="card">
         <button class="cell" type="button" id="result-email" hidden><span>Add your email</span> <span class="chev">›</span></button>
@@ -272,6 +272,10 @@
   <!-- ================= ABOUT ================= -->
   <section class="screen" data-screen="about" hidden>
     <div class="title"><h1>About PresLink</h1></div>
+    <div class="card story school">
+      <img class="photo" src="assets/photo-school.svg?v=2" alt="Photo of the PresLink committee coming soon">
+      <div class="story-body"><h2><img src="assets/crest.svg?v=10" alt=""><span id="about-intro-title">Run by students</span></h2><p id="about-intro-text">PresLink is the student-run charity of Presentation Brothers College, Cork. Every cent raised here, after card fees, goes to PresLink.</p></div>
+    </div>
     <div id="about-stories">
     <div class="card story">
       <picture><source srcset="assets/photo-classrooms.webp" type="image/webp"><img class="photo" src="assets/photo-classrooms.jpg" alt="Pupils in the classroom block PresLink funded at Sokabisi, Bolgatanga, Ghana" loading="lazy" decoding="async"></picture>
@@ -285,10 +289,6 @@
       <picture><source srcset="assets/photo-babies.webp" type="image/webp"><img class="photo" src="assets/photo-babies.jpg" alt="Mother of Mercy Babies Home, run by the Presentation Brothers in Sirigu, Ghana" loading="lazy" decoding="async"></picture>
       <div class="story-body"><h2>Mother of Mercy Babies Home</h2><p>Support for the babies home run by the Presentation Brothers in Sirigu, Ghana.</p></div>
     </div>
-    </div>
-    <div class="card story school">
-      <img class="photo" src="assets/photo-school.svg?v=2" alt="Photo of the PresLink committee coming soon">
-      <div class="story-body"><h2><img src="assets/crest.svg?v=10" alt=""><span id="about-intro-title">Run by students</span></h2><p id="about-intro-text">PresLink is the student-run charity of Presentation Brothers College, Cork. Every cent raised here, after card fees, goes to PresLink.</p></div>
     </div>
     <div class="card" id="about-contact" hidden></div>
     <div class="card">
@@ -363,15 +363,6 @@
 
 </main>
 
-<nav class="tabbar" id="tabbar" aria-label="Main">
-  <a class="side-brand" href="#home" aria-hidden="true" tabindex="-1"><img src="assets/preslink-mark.svg?v=5" alt="" width="23" height="30"><span>PresLink <b>Arcade</b></span></a>
-  <span class="tab-ind" aria-hidden="true"></span>
-  <button type="button" data-tab="play"><svg><use href="#i-play"/></svg><span>Play</span></button>
-  <button type="button" data-tab="board"><svg><use href="#i-trophy"/></svg><span>Leaderboard</span></button>
-  <button type="button" data-tab="about"><svg><use href="#i-globe"/></svg><span>About</span></button>
-  <button type="button" data-tab="you"><svg><use href="#i-user"/></svg><span>You</span></button>
-  <a class="side-foot" href="#about" aria-hidden="true" tabindex="-1"><img src="assets/crest.svg?v=10" alt="">Presentation Brothers College, Cork</a>
-</nav>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
 
@@ -504,6 +495,6 @@
 <script src="config.js"></script>
 <!-- the demo backend loads only when no server is configured -->
 <script src="demo.js?v=1"></script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 </body>
 </html>

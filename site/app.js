@@ -248,7 +248,7 @@
     $$('.sheet').forEach((s) => { s.hidden = s !== sh; });
     $('#sheet-backdrop').hidden = false;
     $('#toast').classList.add('top'); // a toast already showing must not sit on the sheet's buttons
-    $('main.shell').inert = true; $('#tabbar').inert = true;
+    $('main.shell').inert = true; $('.appbar').inert = true;
     if (!sh.hasAttribute('tabindex')) sh.tabIndex = -1;
     requestAnimationFrame(() => { if (!sh.hidden && !sh.contains(document.activeElement)) sh.focus({ preventScroll: true }); });
   }
@@ -259,7 +259,7 @@
     $('#toast').classList.remove('top'); // a toast that was held clear of a sheet drops back above the tab bar
     $$('.sheet').forEach((s) => { s.hidden = true; });
     $('#sheet-backdrop').hidden = true;
-    $('main.shell').inert = false; $('#tabbar').inert = false;
+    $('main.shell').inert = false; $('.appbar').inert = false;
     const back = sheetOpener; sheetOpener = null;
     if (!all && back && back.isConnected && back !== document.body && !back.closest('[hidden]')) back.focus({ preventScroll: true });
   }
@@ -267,7 +267,7 @@
   // (It writes only what is out of step, so its own writes can't wake it again.)
   new MutationObserver(() => {
     if (openSheetEl()) return;
-    const main = $('main.shell'), bar = $('#tabbar'), back = $('#sheet-backdrop');
+    const main = $('main.shell'), bar = $('.appbar'), back = $('#sheet-backdrop');
     if (main.inert) main.inert = false;
     if (bar.inert) bar.inert = false;
     if (!back.hidden) back.hidden = true;
@@ -409,7 +409,7 @@
 
     const from = current;
     current = name;
-    const tname = { board: 'Leaderboard', prize: HONOURS() ? 'Honours' : 'Prizes', about: 'About', you: 'You', play: 'Play', signin: 'Sign in' }[name];
+    const tname = { board: 'Leaderboard', prize: HONOURS() ? 'Honours' : 'Prizes', about: 'Charity', you: 'You', play: 'Play', signin: 'Sign in' }[name];
     document.title = tname ? `${tname} · PresLink Arcade` : HOME_TITLE;
     closeSheets(true);
     screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
@@ -420,10 +420,9 @@
     }
     window.scrollTo(0, 0);
     const tab = { home: 'play', cabinet: 'play', play: 'play', signin: 'play', board: 'board', prize: 'board', about: 'about', you: 'you' }[name];
-    $$('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    $$('#tabbar button').forEach((b) => { b.classList.toggle('active', b.dataset.tab === tab); if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const ti = ['play', 'board', 'about', 'you'].indexOf(tab);
     if (ti >= 0) $('#tabbar').style.setProperty('--i', ti);
-    $('#tabbar').hidden = name === 'play' || name === 'cabinet';
     if (name !== 'play' && game.state !== 'idle' && game.state !== 'done') abandonGame();
     if (name === 'home') { renderHome(); refreshStats(); refreshMe(); }
     if (name === 'home') tryRun(); else tryStop();
@@ -551,12 +550,12 @@
     el._roll = requestAnimationFrame(step);
     el._settle = setTimeout(() => odoStatic(el, to, fmt), ms + 80);
   }
-  let shownRaised = null; // whole euro shown in the app bar
+  let shownRaised = null; // whole euro shown on the charity card
+  // The charity card at the top of Home: the bar fills towards the goal, when there is one.
   function showRing(cents, goalCents) {
-    const ring = $('#ring-fg');
-    const circ = 97.4;
     const pct = goalCents > 0 ? Math.min(1, cents / goalCents) : (cents > 0 ? 1 : 0);
-    ring.setAttribute('stroke-dasharray', `${Math.max(pct > 0 ? 3 : 0, pct * circ).toFixed(1)} ${circ}`);
+    $('#home-goal').textContent = goalCents > 0 ? `of the €${Math.round(goalCents / 100).toLocaleString('en-IE')} goal` : 'so far';
+    $('#home-goal-fill').style.width = `${Math.max(pct > 0 ? 2 : 0, pct * 100).toFixed(1)}%`;
   }
   // The raised total only ever rolls up; a lower total (demo plays cleared) just sets.
   function showRaised(cents) {
@@ -931,7 +930,6 @@
     if (game.pending && !game.sending) submitPending(); // an earlier play that has not reached the server yet
     resetGameUI();
     updatePlayCredits();
-    $('#tabbar').hidden = true;
     const g = $('#game');
     g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter');
     game.state = 'loading';
@@ -1193,7 +1191,6 @@
     if (credits > 0) prefetchPlay(); // Play again starts on the first frame too
     $('#game').classList.add('done');
     $('#game').hidden = true;
-    $('#tabbar').hidden = false; // the game is over: let people move around again
     const kicker = $('#result-title');
     const prevBest = store.get('preslink.prevBest');
     const prevRank = store.get('preslink.prevRank');

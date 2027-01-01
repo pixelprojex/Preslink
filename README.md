@@ -1,6 +1,6 @@
 # PresLink Arcade
 
-A web app, opened from a QR code on any device with a browser, for the PresLink charity at Presentation Brothers College, Cork.
+A website, opened from a QR code on any device with a browser, for the PresLink charity at Presentation Brothers College, Cork.
 Scan a QR code, tap **Play · €2**, pay with Apple Pay, Google Pay or a card, and
 **stop the light on the line**: a **game** (what you pay for: €2, or 3 games for €5, 7 for €10) is three
 **plays**, and its score is the average of the three, up to 999 (nobody can score 1,000). One campaign, three boards (Everyone,
@@ -26,18 +26,19 @@ try**: it moves at the game's own speed, and a tap stops it and says what that l
 scored 866, 10 ms late. Free tries don't count."). Nothing about a try is sent to the server or uses a game. The
 real game only ever starts from the green button, after paying, on its own screen marked Play 1 of 3.
 
-The look is white and plain, after Duolingo (white pages and cards with a light grey edge, white buttons with
-a lip, large titles, tabs underlined in green, initials tiles in one of eight muted pastel colours that the player can change on the You tab, a progress ring) in one palette taken from the PresLink mark (two chain links: the Ghana flag's red, yellow and green with its star, and purple, white and black), each colour with one job: purple for PresLink, the charity and the school; green for things you do and for success; the logo's yellow for the game (first place, prize cards); grey for everything secondary; red only for errors. The one gradient is the game's bar, a warm sweep from pale yellow to orange. The logo and the running
-total raised sit at the top of every screen; there is a tab bar (Play, Leaderboard, About, You), a Prizes page
+The look is white, plain and bold, after Duolingo (the rounded Nunito typeface in heavy weights, white pages and cards with a light grey edge, chunky buttons in capitals with
+a lip that presses down, large black titles, tabs underlined in green, initials tiles in one of eight muted pastel colours that the player can change on the You tab, a progress bar) in one palette taken from the PresLink mark (two chain links: the Ghana flag's red, yellow and green with its star, and purple, white and black), each colour with one job: purple for PresLink, the charity and the school; green for things you do and for success; the logo's yellow for the game (first place, prize cards); grey for everything secondary; red only for errors. The one gradient is the game's bar, a warm sweep from pale yellow to orange. It is a website, not an app: every page has the
+same header, the name on the left and a plain menu of four words (Play, Leaderboard, Charity, You) with the page you are on underlined in green, under the name on a phone and in one row from a tablet up. There is a Prizes page
 with a white card per prize (its photo, or a trophy on pale yellow until there is one), and very
-little text. Home is one centred column: the headline and its one rule, the free try (the game's bar), Play, the two bundles as
+little text. Home is one centred column and starts with the charity: a purple card that says the game is for PresLink and where the
+money goes, with a bar filling towards the goal and the money raised rolling up. Then the headline and its one rule, the free try (the game's bar), Play, the two bundles as
 text links, the top three scores (with a link to the full leaderboard; three open places and "Be the first"
-while the board is empty), then the charity in one purple line and the permission line. The leaderboard has pill tabs, your
+while the board is empty), and the permission line. The leaderboard has pill tabs, your
 place on that board at a glance ("You're 4th with 254"), a podium for the top three (a crown over first, on a
 yellow step; grey steps for second and third) and everyone else in plain rows, with your row tinted green. The
-result is one card (the score, its three plays, your best and rank, Play again), and You is one card with your
+result is one card (the score, its three plays, your best and rank, Play again, and a thank-you from PresLink), and You is one card with your
 tile and code, three numbers (games left, your best, donated) and a short list. The same pages lay themselves out for
-an iPad (a 640 px column with the tab bar underneath; About shares rows) and for a desktop (the tab bar becomes a sidebar with the school at its foot, sheets become centred
+an iPad (a 640 px column; the Charity page shares rows) and for a desktop (the menu centred in the header, the page in a centred column, sheets become centred
 modals, Home stays one centred column, You puts your card beside the rest, a mouse gets hover
 states that touch never sees, and a keyboard plays the whole game with Space or Enter).
 
@@ -101,7 +102,7 @@ open Supabase.
 | `site/qr.html` | Old poster address; forwards to `poster.html` |
 | `site/robots.txt`, `site/sitemap.xml` | For search engines: everything may be crawled, and the page with its photos (see **Search engines**) |
 | `.github/workflows/indexnow.yml`, `site/2bd96824e96199e73fa1d53b924ff191.txt` | Tells Bing and the other IndexNow search engines after every release that the page changed |
-| `site/manifest.webmanifest`, `site/assets/icon-*.png` | The name and icons a phone uses when the site is added to the home screen, and Google's logo |
+| `site/manifest.webmanifest`, `site/assets/icon-*.png` | The name and icons browsers and Google show for the site (it opens as an ordinary web page, in the browser) |
 | `supabase/migrations/0001_init.sql` | Database tables and functions |
 | `supabase/migrations/0002_names_signin_admin.sql` | Unique names, name blocklist, sign back in, bans, goal and prize settings, committee functions |
 | `supabase/migrations/0003_auto_names_admin_v2.sql` | Random names on first tap, name and board changes, richer committee overview, player lookup, name reset |
@@ -141,7 +142,7 @@ open Supabase.
 | `site/poster.html` | The poster in four formats, `?f=a3`, `a4`, `social` and `message` (QR from the vendored encoder in `site/vendor/`) |
 | `site/posters/` | The four poster files, served at `/a3`, `/a4`, `/social` and `/message` |
 | `tools/posters.cjs` | Saves the four poster files from `poster.html` (Playwright) |
-| `site/fonts/` | Inter (OFL): the app's variable font, and static weights in `fonts/static/` that the posters use so PDFs embed ordinary TrueType |
+| `site/fonts/` | Nunito (OFL): the site's variable font, and static weights in `fonts/static/` that the posters use so PDFs embed ordinary TrueType. Inter (OFL) stays as a fallback |
 | `site/assets/` | The PresLink mark (`preslink-mark.svg`, the two chain links of the drawing, rebuilt as clean geometry: 1.8 KB), the school crest, the app icons made from the mark, the project photos (JPEG and WebP) and the committee-photo placeholder `photo-school.svg` |
 | `supabase/functions/api/index.ts` | Register, checkout, confirm payment, start play, submit score, committee actions (including Stripe connect) |
 | `supabase/functions/stripe-webhook/index.ts` | Receives Stripe's payment confirmation |
